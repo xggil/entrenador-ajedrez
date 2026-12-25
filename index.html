@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entrenador de ajedrez</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1719);--ink:light-dark(#10262b,#e9f1f0);--soft:light-dark(#50666b,#a3b7b9);--line:light-dark(#d5dfe0,#23393d);--field:light-dark(#0f4450,#0d2e36);--on:#fff;--onsoft:#b9d3d6;--hit:light-dark(#d9431e,#ff7d58);--ok:light-dark(#0c7a63,#4cc9a8);--card:light-dark(#eef4f3,#12252a);--lt:#ecdfc6;--dk:#6f9aa0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:700;line-height:1.1;margin:0}h2{font-size:22px;margin:32px 0 12px}p{margin:0 0 12px}
+button,select,.btn{font:600 16px/1.2 Archivo,system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--hit);border-color:var(--hit);color:light-dark(#fff,#1c0b05)}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+.wrap{max-width:1080px;margin:auto;padding:0 16px}.num{font-variant-numeric:tabular-nums}.soft{color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap">
+</head><body>
+<style>
+header{background:var(--field);color:var(--on)}
+header .wrap{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;padding-top:10px;padding-bottom:4px}
+header h1{font-size:18px;margin-right:auto}
+nav{display:flex;gap:4px}nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--onsoft);padding:8px 10px}
+nav button[aria-current=page]{color:var(--on);border-color:var(--hit)}
+</style>
+<header><div class="wrap"><h1>Entrenador de ajedrez</h1><button id="acc" class="hb" hidden>Cuenta</button>
+<nav id="sub" aria-label="Aperturas" hidden><button data-v="train">Entrenar</button><button data-v="lines">Líneas</button><button data-v="rep">Repertorio</button><button data-v="stats">Estadísticas</button></nav></div></header>
+<style>
+.hb{background:#ffffff1a;border-color:#ffffff40;color:#fff}#sub{width:100%;overflow-x:auto}#sub button{flex:none;padding:8px 7px}
+body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}header{padding-top:env(safe-area-inset-top)}
+#tabs{position:fixed;inset:auto 0 0;z-index:20;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{background:none;border:0;border-top:3px solid transparent;border-radius:0;padding:8px 2px;min-height:56px;font-size:13px;color:var(--soft)}#tabs button[aria-current=page]{color:var(--ink);border-color:var(--hit)}
+.form{max-width:420px;padding-top:40px;padding-bottom:40px}.form label,.fld{display:grid;gap:4px;margin-bottom:14px;font-weight:600}
+input[type=email],input[type=password],input[type=text]{font:inherit;font-weight:400;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+.err{color:var(--hit);font-weight:600}
+</style>
+<nav id="tabs" aria-label="Secciones" hidden><button data-m="ap">Aperturas</button><button data-m="tac">Táctica</button><button data-m="pla">Planes</button><button data-m="par">Partidas</button><button data-m="inf">Informes</button></nav>
+<section id="login" hidden><form class="wrap form" id="lf"><h2>Entra en tu cuenta</h2>
+<label>Correo<input id="mail" type="email" autocomplete="username" required></label>
+<label>Contraseña<input id="pass" type="password" autocomplete="current-password" minlength="8" required></label>
+<div class="act"><button class="main" id="in" type="submit">Entrar</button><button type="button" id="new">Crear cuenta</button></div>
+<p id="lm" class="soft" aria-live="polite">Para crear una cuenta, tu correo tiene que estar invitado.</p></form></section>
+<section id="cta" hidden><div class="wrap form" style="max-width:640px"><h2>Lichess</h2><p id="lis"></p><div class="act"><button class="main" id="lic"></button><button id="sync" hidden>Sincronizar ahora</button></div><p id="syn" class="soft" aria-live="polite"></p>
+<p class="soft">Se cargan los estudios que no tienen un año como nombre. Los de año son tus partidas y se usarán en Partidas.</p>
+<h2>Tu cuenta</h2><p id="who"></p><button id="out">Cerrar sesión</button></div></section>
+<section id="soon" hidden><div class="wrap form"><h2 id="st"></h2><p id="sd"></p></div></section>
+
+
+<style>
+#train{background:linear-gradient(var(--field) 0 0) top/100% var(--fh,300px) no-repeat}
+.tg{display:grid;gap:0 32px;padding-bottom:32px}
+.bar{display:flex;gap:12px;align-items:center;color:var(--onsoft);padding:8px 0 12px;font-size:14px}
+.bar select{flex:1;background:#ffffff1a;border-color:#ffffff40;color:#fff;font-weight:600}.bar option,.bar optgroup{color:#10262b;background:#fff}
+#cnt{max-width:112px;text-align:right;line-height:1.3}
+#board{position:relative;width:100%;max-width:min(100%,calc(100dvh - 300px));min-width:min(100%,300px);margin:auto;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:4px;overflow:hidden;background:conic-gradient(var(--lt) 25%,var(--dk) 0 50%,var(--lt) 0 75%,var(--dk) 0) 0 0/25% 25%}
+#board .pc,#board .sq{position:absolute;width:12.5%;height:12.5%;left:0;top:0}
+.pc{transition:transform .18s;pointer-events:none;will-change:transform}.pc svg{width:100%;height:100%;display:block;overflow:visible}.pc.drag{transition:none;z-index:5}
+.sq.last{background:#e8b93166}.sq.sel{background:#ffffff80}.sq.dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#10262b66}
+.sq.bad{background:#d9431eb0}.sq.good{background:#0c9a7ba0}
+#board .co{position:absolute;font-size:11px;font-weight:700;color:#10262b;opacity:.75;pointer-events:none;line-height:1}
+#arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.side{padding-top:16px}#ask{font-size:26px;line-height:1.15;font-weight:700;min-height:60px;margin-bottom:4px}
+#ask.ok{color:var(--ok)}#ask.ko{color:var(--hit)}
+#note{white-space:pre-line;max-height:9.5em;overflow:auto;margin-bottom:12px}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.act .main{flex:1}
+#moves{border-top:1px solid var(--line);padding-top:10px;max-height:8em;overflow:auto}
+#moves b{color:var(--ink)}
+@media(min-width:860px){.tg{grid-template-columns:minmax(0,560px) minmax(0,1fr)}.bar{grid-column:1/-1}#train{--fh:50vh}#board{max-width:min(560px,calc(100dvh - 170px));margin:0}.side{background:var(--bg);border-radius:8px;padding:24px;align-self:start}}
+</style>
+<main>
+<section id="train" hidden><div class="wrap tg">
+<div class="bar"><select id="scope" aria-label="Qué entrenar"></select><span id="cnt" class="num"></span></div>
+<div><div id="board" role="application" aria-label="Tablero"></div></div>
+<div class="side"><div id="ask" aria-live="polite"></div><p id="ctx" class="soft"></p><div id="note"></div>
+<div class="act"><button id="dunno" hidden>No lo sé</button><button id="next" class="main" hidden>Siguiente línea</button><button id="again" hidden>Repetir</button></div>
+<div class="act" id="nav2" hidden><button id="prev" aria-label="Jugada anterior">‹</button><button id="fwd" aria-label="Jugada siguiente">›</button><a id="li" class="btn" target="_blank" rel="noopener">Ver en Lichess</a></div>
+<div id="moves" class="soft"></div></div>
+</div></section>
+
+<style>
+#rep .wrap,#stats .wrap{padding-bottom:48px}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 0;font-weight:600;display:flex;gap:12px;align-items:center;min-height:48px}summary span:first-child{flex:1}
+.ch{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.ch label{flex:1;display:flex;gap:10px;align-items:center;min-height:44px}.ch input{width:20px;height:20px;flex:none;accent-color:var(--ok)}
+.ch button{padding:6px 10px;font-size:14px}.set{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.set label{display:grid;gap:4px;align-content:start}
+input[type=file]{font:inherit;max-width:100%;padding:12px;border:2px dashed var(--line);border-radius:8px;width:100%;font-size:16px}
+</style>
+<section id="rep" hidden><div class="wrap">
+<h2>Ritmo y profundidad</h2><div class="set">
+<label>Hasta la jugada<select id="depth"></select><span class="soft" id="depthn"></span></label>
+<label>Posiciones nuevas al día<select id="neu"></select><span class="soft">Cuando se acaban, solo repasas.</span></label>
+<label>Mis jugadas alternativas<select id="alts"><option value="0">Solo mi línea principal</option><option value="1">Preguntar también las alternativas</option></select><span class="soft">Si juegas una alternativa, nunca cuenta como fallo.</span></label></div>
+<h2>Estudios</h2><p class="soft">Desmarca los capítulos que no quieras entrenar y corrige el color si alguno está cambiado.</p><div id="studies"></div>
+<h2>Actualizar</h2><p>Se sincroniza con Lichess al abrir la app. También puedes hacerlo a mano desde Cuenta, o cargar aquí el archivo PGN de un estudio. Tus estadísticas se conservan.</p><input type="file" id="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn" multiple aria-label="Archivo PGN del estudio"><p id="imp" class="soft" aria-live="polite" style="margin-top:12px"></p>
+</div></section>
+
+<style>
+.lh{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin:20px 0}.lh select{flex:1 1 240px}
+.val{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}.val.g{color:var(--ok)}.val.b{color:var(--hit)}
+.ln{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.ln button{font-size:14px;padding:6px 10px}
+.big{font-size:38px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}
+</style>
+<section id="lines" hidden><div class="wrap" style="padding-bottom:48px"><div class="lh"><select id="ls" aria-label="Estudio"></select><button id="ev" class="main">Valorar finales</button><button id="ho">Buscar huecos</button><button id="stop" hidden>Parar</button></div>
+<p id="em" class="soft" aria-live="polite">Las valoraciones se ven siempre desde las blancas. El total de cada capítulo es lo mejor que consigues si el rival elige siempre bien.</p><div id="lc"></div></div></section>
+<style>
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:20px 16px;padding:24px 0}.tiles b{display:block;font-size:38px;line-height:1.05}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.days{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;height:130px;align-items:end}.days div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:var(--soft)}
+.days i{display:block}.days .o{background:var(--ok)}.days .k{background:var(--hit)}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}.tr{grid-column:1/-1;height:10px;background:var(--card);display:flex}.tr i{background:var(--ok)}.tr i+i{background:var(--ok);opacity:.4}
+.wk{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.wk div{flex:1}
+.lg{display:inline-block;width:12px;height:12px;margin-right:4px}
+</style>
+<section id="stats" hidden><div class="wrap"><div class="tiles num" id="tiles"></div>
+<h2>Últimos 14 días</h2><p class="soft"><i class="lg" style="background:var(--ok)"></i>Aciertos &nbsp; <i class="lg" style="background:var(--hit)"></i>Fallos</p><div class="days num" id="days"></div>
+<h2>Lo que más fallas</h2><div id="weak"></div>
+<h2>Por estudio</h2><p class="soft">Oscuro: dominadas. Claro: en aprendizaje.</p><div id="by" class="num"></div></div></section>
+</main>
+<script src="supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>
