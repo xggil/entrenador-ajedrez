@@ -41,7 +41,7 @@ export function initGames(X) {
     const cp = g.cps?.[p + 1]; return el('span', { className: 'dev' }, el('b', { className: DEV[d.t][1], textContent: DEV[d.t][0] }), ' ' + tight(m.san, p), cp == null ? '' : ' (', cp == null ? '' : val(cp, g.color), cp == null ? '' : ')');
   }
   /* Verde a tu favor, rojo en contra, gris si está igualado */
-  const val = (cp, color) => { const x = color === 'w' ? cp : -cp; return el('span', { className: 'vl ' + (x > 20 ? 'vg' : x < -20 ? 'vb' : 'v0'), textContent: evalText(cp) }); };
+  const val = (cp, color) => { const x = color === 'w' ? cp : -cp; return el('span', { className: 'vl ' + (x > 20 ? 'vg' : x < -20 ? 'vb' : 'v0'), textContent: Math.abs(cp) === 10000 ? 'mate' : evalText(cp) }); };
 
   /* ---- nombres ---- */
   const norm = s => { const m = (s || '').replace(/\s+/g, ' ').trim().match(/^([^,]+),\s*(.+)$/); return m ? m[2] + ' ' + m[1] : (s || '').trim(); };
