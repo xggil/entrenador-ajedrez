@@ -102,6 +102,9 @@ function apply(st, u) {
 function unapply(st, undo) { for (const [i, p] of undo) put(st, i, p); st.a ^= T1; st.b ^= T2; }
 const keyOf = st => (st.a >>> 0).toString(36) + '_' + (st.b >>> 0).toString(36);
 
+/* Clave de cada posición de una partida */
+export function keysOf(fen, ucis) { const st = setup(fen), o = [keyOf(st)]; for (const u of ucis) { apply(st, u); o.push(keyOf(st)); } return o; }
+
 /* ---------- compacto -> árbol ---------- */
 export function buildTree(ch) {
   const first = (ch.fen || START).split(' ')[1];
@@ -172,19 +175,12 @@ const dayStart = t => { const d = new Date(t); d.setHours(4, 0, 0, 0); return +d
 /* Peso de una pregunta: cuanto más falla, más sale */
 export function weakness(s) { return s ? (s[3] + .3) / (s[2] + s[3] + 1) * (1 + Math.min(s[3], 6) / 3) : .3; }
 
-/* ---------- jugadas en palabras ---------- */
-const NAME = { N: 'caballo', B: 'alfil', R: 'torre', Q: 'dama', K: 'rey' };
-export function say(san) {
-  if (!san) return '';
-  const end = /#$/.test(san) ? ' mate' : /\+$/.test(san) ? ' jaque' : '';
-  let s = san.replace(/[+#]$/, '');
-  if (s === 'O-O') return 'enroque corto' + end;
-  if (s === 'O-O-O') return 'enroque largo' + end;
-  s = s.replace(/=([NBRQ])/, (_, p) => ' y corona ' + NAME[p]);
-  const pc = NAME[s[0]]; if (pc) s = s.slice(1);
-  s = s.replace(/^x/, 'por ').replace('x', ' por ');
-  return (pc ? pc + ' ' : '') + s + end;
-}
+/* ---------- notación algebraica en español ---------- */
+const ES = { N: 'C', B: 'A', R: 'T', Q: 'D', K: 'R' };
+export const say = san => (san || '').replace(/[NBRQK]/g, p => ES[p]);
+export const plyOf = fen => { const f = (fen || START).split(' '); return ((+f[5] || 1) - 1) * 2 + (f[1] === 'b' ? 1 : 0); };
+/* 1. e4 c5 2. Cf3 ... ; si empieza el negro: 5... Cf6 6. Ag5 */
+export const seq = (sans, ply = 0) => sans.map((s, i) => { const p = ply + i, n = (p >> 1) + 1; return (p % 2 === 0 ? n + '. ' : i ? '' : n + '... ') + say(s); }).join(' ');
 
 /* ---------- valoraciones ---------- */
 export const isLeaf = (n, side) => n.t === side ? !answers(n).main : !n.ch.length;

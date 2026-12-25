@@ -21,3 +21,14 @@ export const saveDay = (day, d) => up('daily', [{ day, ok: d[0], ko: d[1], fresh
 export const saveProfile = p => up('profiles', [p]);
 export const saveStudy = s => up('studies', [{ id: s.id, name: s.name, alias: s.alias || null, chapters: s.chapters, remote_updated: s.remote_updated || null, synced_at: new Date().toISOString() }]);
 export const saveEvals = m => up('evals', [...m].map(([pos, e]) => ({ pos, cp: e.cp, depth: e.d, best: e.best || null })));
+const GCOL = 'id,source,kind,played_at,white,black,white_elo,black_elo,color,result,tc,event,opening,url,fen,moves,clocks,status,summary,errors';
+export const loadGames = () => all('games', GCOL, 'id');
+export const loadExercises = async () => (await all('exercises', 'id,kind,fen,data,source,game_id,priority,flagged,created_at', 'id')).filter(x => !x.flagged);
+export const loadReports = () => must(sb.from('reports').select('*').order('created_at', { ascending: false }).limit(20));
+export const saveGames = rows => up('games', rows);
+export const updateGame = (id, d) => must(sb.from('games').update(d).eq('id', id));
+export const getAnalysis = async id => (await must(sb.from('games').select('analysis').eq('id', id).maybeSingle()))?.analysis;
+export const saveExercises = rows => up('exercises', rows);
+export const flagExercise = id => must(sb.from('exercises').update({ flagged: true }).eq('id', id));
+export const dropGameExercises = id => must(sb.from('exercises').delete().eq('game_id', id).eq('source', 'auto'));
+export const saveAttempt = a => must(sb.from('attempts').insert(a));

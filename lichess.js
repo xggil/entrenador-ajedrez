@@ -31,4 +31,4 @@ async function call(path) {
   }
 }
 export const listStudies = async () => (await call('/api/study/by/' + encodeURIComponent(account()))).split('\n').filter(x => x.trim()).map(x => JSON.parse(x));
-export const studyPgn = id => call(`/api/study/${id}.pgn?clocks=false&orientation=true`);
+export const studyPgn = (id, clocks = false) => call(`/api/study/${id}.pgn?clocks=${clocks}&orientation=true`);

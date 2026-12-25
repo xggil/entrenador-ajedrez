@@ -1,9 +1,12 @@
 import { Chess } from './chess.js';
 import { PIECES } from './pieces.js';
-import { START, convertPgn, buildTree, addCards, answers, isBad, grade, weakness, say, lineEnds, rivalNodes, treeValue, holes, evalText, evalWord, isLeaf } from './core.js';
+import { START, convertPgn, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, lineEnds, rivalNodes, treeValue, holes, evalText, evalWord, isLeaf } from './core.js';
 import * as D from './data.js';
 import * as L from './lichess.js';
 import { evaluate } from './engine.js';
+import { initGames } from './partidas.js';
+import { initExercises } from './ejercicios.js';
+import { initReports } from './informes.js';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -38,7 +41,7 @@ function flush() { return saving ||= (async () => {
     warn('Sin guardar: se reintenta en la próxima línea');
   } finally { saving = null; }
 })(); }
-let cfgT; const prof = () => ({ config: cfg, lichess: L.account() || null });
+let cfgT; const prof = () => ({ config: cfg, lichess: L.account() || null, chesscom: cfg.ccuser || null });
 function saveCfg() { clearTimeout(cfgT); cfgT = setTimeout(() => D.saveProfile(prof()).catch(() => warn('Ajustes sin guardar')), 500); }
 let warnT = ''; const warn = t => { if (t !== warnT) { warnT = t; count(); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden && user) flush(); });
@@ -46,6 +49,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && use
 const sideOf = ch => cfg.sides[ch.id] || ch.side;
 const study4 = new Map();
 async function build() {
+  X.games.bookChanged();
   cards = new Map(); study4.clear(); let t = performance.now();
   for (const s of studies) for (const ch of s.chapters) {
     study4.set(ch.id, s);
@@ -188,7 +192,10 @@ function reply(n) {
   let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((x -= w[i]) <= 0) return n.ch[i]; return n.ch[0];
 }
 function rec(m, n) { line.sans.push(m.san); line.ucis.push(n.u); line.node = n; }
-function history(upto = line.sans.length) { const h = $('moves'); h.replaceChildren(...line.sans.flatMap((s, i) => [i === upto - 1 ? el('b', { textContent: say(s) }) : say(s), i < line.sans.length - 1 ? ', ' : ''])); h.scrollTop = h.scrollHeight; }
+function history(upto = line.sans.length) {
+  const h = $('moves'), p0 = plyOf(line.fen);
+  h.replaceChildren(...line.sans.map((x, i) => el('span', { className: i === upto - 1 ? 'on' : '', textContent: ((p0 + i) % 2 === 0 ? ((p0 + i) >> 1) + 1 + '. ' : i ? '' : ((p0 + i) >> 1) + 1 + '... ') + say(x) + ' ' })));
+  const o = h.querySelector('.on'); if (o) h.scrollTop = o.offsetTop - h.clientHeight / 2; }
 
 function ask(cur, want, me) {
   return new Promise(done => {
@@ -258,21 +265,18 @@ function setScope(v) { cfg.scope = v; relearn = []; scopes(); saveCfg(); view('t
 
 /* ================= Secciones ================= */
 let stale = false;
-const VIEWS = ['login', 'train', 'lines', 'rep', 'stats', 'cta', 'soon'], SOON = {
-  tac: ['Táctica', 'Aquí tendrás cada semana los ejercicios que prepare Claude con los errores de tus partidas. Llega después de Partidas.'],
-  pla: ['Planes', 'Valorarás posiciones y buscarás el plan correcto. Se construye después de Táctica.'],
-  par: ['Partidas', 'Aquí se cargarán y analizarán tus partidas lentas y online. Es la siguiente fase.'],
-  inf: ['Informes', 'Patrones de fallos y áreas a trabajar. Necesita antes tus partidas analizadas.'] };
+const VIEWS = ['login', 'train', 'lines', 'rep', 'stats', 'cta', 'tac', 'pla', 'par', 'inf'];
+let owner = 'ab';
 const cur = (q, f) => document.querySelectorAll(q).forEach(b => f(b) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 async function view(v) {
-  const soon = SOON[v], ap = ['train', 'lines', 'rep', 'stats'].includes(v);
-  for (const s of VIEWS) $(s).hidden = s !== (soon ? 'soon' : v);
+  const ap = ['train', 'lines', 'rep', 'stats'].includes(v);
+  for (const s of VIEWS) $(s).hidden = s !== v;
   $('sub').hidden = !ap; $('tabs').hidden = $('acc').hidden = v === 'login';
-  cur('#sub button', b => b.dataset.v === v); cur('#tabs button', b => b.dataset.m === (ap ? 'ap' : v));
-  if (soon) { $('st').textContent = soon[0]; $('sd').textContent = soon[1]; }
+  cur('#sub button', b => b.dataset.v === v); cur('#tabs button', b => b.dataset.m === (ap ? 'ap' : v)); X.exercises.stop();
   if (v === 'rep') rep(); if (v === 'cta') account(); if (v === 'lines') { if (stale) await build(); showLines(); } if (v === 'stats') { flush(); showStats(); }
-  if (v === 'train' && stale) { stale = false; await build(); scopes(); start(); }
-  scrollTo(0, 0);
+  if (v === 'par') X.games.show(); if (v === 'inf') X.reports.show(); if (v === 'tac') X.exercises.show('tactica'); if (v === 'pla') X.exercises.show('plan');
+  if (v === 'train' && (stale || owner !== 'ab')) { const s = stale, re = owner !== 'ab'; X.board.mount('ab'); stale = false; if (s) { await build(); scopes(); } if (s || re) start(); }
+  $(v).scrollTop = 0;
 }
 document.querySelectorAll('#sub button').forEach(b => b.onclick = () => view(b.dataset.v));
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => view(b.dataset.m === 'ap' ? 'train' : b.dataset.m));
@@ -328,7 +332,7 @@ function showStats() {
     const s = stats[c.id], r = c.refs[0], us = []; for (let n = r.n; n.p; n = n.p) us.unshift(n.u);
     const g = new Chess(r.ch.fen || START), sans = us.map(u => g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
     const w = s[5] && g.moves({ verbose: true }).find(m => m.from + m.to === s[5].slice(0, 4));
-    return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: title(study4.get(r.ch.id)) + ' · ' + r.ch.name }), el('br'), el('span', { className: 'soft', textContent: `${sans.length ? '… ' + sans.slice(-4).map(say).join(', ') : 'Posición inicial'}. ${s[3]} ${s[3] === 1 ? 'fallo' : 'fallos'} de ${s[2] + s[3]}${w ? '; jugaste ' + say(w.san) : ''}` })),
+    return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: title(study4.get(r.ch.id)) + ' · ' + r.ch.name }), el('br'), el('span', { className: 'soft', textContent: `${sans.length ? '… ' + seq(sans.slice(-4), Math.max(0, sans.length - 4) + plyOf(r.ch.fen)) : 'Posición inicial'}. ${s[3]} ${s[3] === 1 ? 'fallo' : 'fallos'} de ${s[2] + s[3]}${w ? '; jugaste ' + say(w.san) : ''}` })),
       el('button', { textContent: 'Practicar', onclick: () => { cfg.scope = 'fail'; scopes(); view('train'); start(c); } }));
   }) : [el('p', { textContent: 'Aún no hay fallos. Aparecerán aquí en cuanto entrenes.' })]));
   $('by').replaceChildren(...studies.map(s => {
@@ -337,6 +341,18 @@ function showStats() {
     return el('div', { className: 'st' }, el('b', { textContent: title(s) }), el('span', { className: 'soft', textContent: a + b ? `${Math.round(100 * a / (a + b))} % de acierto, ${se.length} de ${cs.length}` : `sin empezar, ${cs.length}` }), el('div', { className: 'tr' }, i1, i2));
   }));
 }
+
+/* ================= Lo que comparten las demás secciones ================= */
+const X = {
+  $, el, D, L, wait, title, sideOf, treeOf: ch => treeOf(ch), fenOf: (ch, n) => fenOf(ch, n), studies: () => studies, evals: () => evals, cfg: () => cfg, saveCfg: () => saveCfg(), view: v => view(v), flush: () => flush(),
+  get stats() { return stats; }, dirty: id => { dirty[id] = stats[id]; }, newExercises() {},
+  board: {
+    mount(id) { if (owner === id) return; run++; owner = id; canMove = false; onUser = null; $(id).append(B); },
+    set(fen, black, last) { flip = !!black; chess = new Chess(fen); arrow(); draw(last); }, play: u => play(u), arrow: u => arrow(u),
+    ask(f) { canMove = !!f; onUser = f; if (!f) pick(null); }, flash(s) { mark('bad', s); setTimeout(() => mark('bad'), 700); },
+  },
+};
+X.games = initGames(X); X.exercises = initExercises(X); X.reports = initReports(X);
 
 /* ================= Líneas con valoración ================= */
 const DEPTH = 18, HOLE_PLY = 24; let halt = null;
@@ -364,9 +380,9 @@ function lineRows(s, ch, root, side, ends, tot) {
   const hs = holes(root, side, evals, HOLE_PLY), out = [];
   if (tot !== null) out.push(el('p', {}, 'Con juego perfecto del rival: ', val(tot, side), ', ' + evalWord(tot) + '.'));
   if (hs.length) out.push(el('p', { className: 'err', textContent: hs.length === 1 ? 'Un hueco: el rival tiene una jugada mejor que no está en tu estudio.' : hs.length + ' huecos: jugadas mejores del rival que no están en tu estudio.' }),
-    ...hs.slice(0, 10).map(h => { const f = fenOf(ch, h.n), m = f.g.move({ from: h.best.slice(0, 2), to: h.best.slice(2, 4), promotion: h.best[4] }); return el('div', { className: 'ln' }, val(h.cp, side), el('span', {}, el('b', { textContent: say(m.san) }), ` después de ${f.sans.slice(-4).map(say).join(', ')}`), el('span')); }));
-  if (c) out.push(el('p', { className: 'soft', textContent: 'Todas empiezan por: ' + rows[0].sans.slice(0, c).map(say).join(', ') + '.' }));
-  out.push(...rows.map(r => el('div', { className: 'ln' }, val(r.cp, side), el('span', { textContent: r.sans.slice(c).map(say).join(', ') || r.sans.map(say).join(', ') }), el('button', { textContent: 'Entrenar', onclick: () => trainLine(ch, r.n, side) }))));
+    ...hs.slice(0, 10).map(h => { const f = fenOf(ch, h.n), m = f.g.move({ from: h.best.slice(0, 2), to: h.best.slice(2, 4), promotion: h.best[4] }); return el('div', { className: 'ln' }, val(h.cp, side), el('span', {}, el('b', { textContent: seq([m.san], f.sans.length + plyOf(ch.fen)) }), ` tras ${seq(f.sans.slice(-4), Math.max(0, f.sans.length - 4) + plyOf(ch.fen))}`), el('span')); }));
+  if (c) out.push(el('p', { className: 'soft', textContent: 'Todas empiezan por: ' + seq(rows[0].sans.slice(0, c), plyOf(ch.fen)) }));
+  out.push(...rows.map(r => el('div', { className: 'ln' }, val(r.cp, side), el('span', { textContent: r.sans.length > c ? seq(r.sans.slice(c), c + plyOf(ch.fen)) : seq(r.sans, plyOf(ch.fen)) }), el('button', { textContent: 'Entrenar', onclick: () => trainLine(ch, r.n, side) }))));
   return out;
 }
 /* Entrena una línea concreta, entera hasta la profundidad elegida */
@@ -430,7 +446,8 @@ async function enter(u, justLinked) {
   try {
     await load(); await build(); scopes();
     if (cards.size) start(); else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Conecta tu cuenta de Lichess para traer tus estudios.'; if (!studies.length) view('cta'); } else say1('Trayendo tus estudios de Lichess…');
-    if (justLinked) saveCfg(); sync(cards.size > 0);
+    if (justLinked) saveCfg(); X.exercises.ready();
+    Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); }).catch(e => console.error(e)).then(() => sync(cards.size > 0)).then(() => X.games.auto());
   } catch (e) { say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
 let linked = false, linkErr = ''; try { linked = await L.finishConnect(); } catch (e) { linkErr = e.message; }
