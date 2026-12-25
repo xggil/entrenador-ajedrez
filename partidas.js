@@ -80,7 +80,7 @@ export function initGames(X) {
     const f = filtered(), pend = games.filter(g => g.status !== 'analizada').length; $('gc').textContent = games.length ? `${games.length} partidas: ${games.length - pend} analizadas, ${pend} pendientes` : 'Todavía no hay partidas';
     $('gan').textContent = `Analizar pendientes (${f.filter(g => g.status !== 'analizada').length})`; if (isPhone) { $('gan').hidden = true; $('gph').hidden = !pend; }
     $('gl').replaceChildren(...f.slice(0, shown).map(g => {
-      const d = pg.deviation(g), n = g.summary?.n, r = mine(g), b = el('button', { className: 'gr' }, el('b', { className: 'rs r' + (r === '1' ? 1 : r === '0' ? 0 : 2), textContent: r }), el('span', {}, el('b', { textContent: g.color === 'w' ? `Blancas contra ${g.black}` : `Negras contra ${g.white}` }), el('span', { className: 'soft', textContent: `${(g.color === 'w' ? g.black_elo : g.white_elo) || 's/e'} · ${date(g)} · ${g.kind === 'lenta' ? g.event || 'Lenta' : g.event + ' ' + (g.tc || '')}` }), el('span', { className: 'soft' + (d.t === 'yo' ? ' err' : ''), textContent: devText(d) })), el('span', { className: 'soft num', style: 'text-align:right' }, n ? `${g.summary.acc[0]} %` : 'Pendiente', n ? el('span', { className: n[2] ? 'err' : '', textContent: n[2] + n[1] ? `${n[2] + n[1]} ${n[2] + n[1] === 1 ? 'error' : 'errores'}` : 'sin errores' }) : ''));
+      const d = pg.deviation(g), n = g.summary?.n, r = mine(g), b = el('button', { className: 'gr' }, el('b', { className: 'rs r' + (r === '1' ? 1 : r === '0' ? 0 : 2), textContent: r }), el('span', {}, el('b', { textContent: g.color === 'w' ? `Blancas contra ${g.black}` : `Negras contra ${g.white}` }), el('span', { className: 'soft', textContent: `${(g.color === 'w' ? g.black_elo : g.white_elo) || 's/e'} · ${date(g)} · ${g.kind === 'lenta' ? g.event || 'Lenta' : g.event + ' ' + (g.tc || '')}` }), el('span', { className: 'soft' + (d.t === 'yo' ? ' err' : ''), textContent: devText(d) })), el('span', { className: 'soft num', style: 'text-align:right' }, n ? `${String(g.summary.acc[0]).replace('.', ',')} %` : 'Pendiente', n ? el('span', { className: n[2] ? 'err' : '', textContent: n[2] + n[1] ? `${n[2] + n[1]} ${n[2] + n[1] === 1 ? 'error' : 'errores'}` : 'sin errores' }) : ''));
       b.onclick = () => open(g); return b;
     }), f.length > shown ? el('button', { textContent: `Ver más (${f.length - shown})`, onclick: () => { shown += 60; rows(); } }) : '');
     if (!f.length && games.length) $('gl').append(el('p', { textContent: 'Ninguna partida con este filtro.' }));
@@ -95,11 +95,11 @@ export function initGames(X) {
   /* ---- visor ---- */
   let V = null; pg.open = (id, ply) => { const g = games.find(x => x.id === id); if (g) return X.view('par').then(() => open(g, ply)); };
   async function open(g, ply) {
-    openG = g; $('glist').hidden = true; $('gview').hidden = false; board.mount('gb');  const P = positions(g); V = { g, P, at: 0, a: null, sg: null, d: pg.deviation(g) };
+    openG = g; $('glist').hidden = true; $('gview').hidden = false; board.mount('gb');  const P = positions(g); V = { g, P, at: -9, a: null, sg: null, d: pg.deviation(g) };
     $('gt').textContent = `${g.white} – ${g.black}`; $('gi').textContent = [g.result || 'sin resultado', date(g), g.event, g.tc, g.opening].filter(Boolean).join(' · '); $('gu').href = g.url || '#'; $('gu').hidden = !g.url;
     $('gan1').hidden = isPhone; $('gan1').textContent = g.status === 'analizada' ? 'Analizar de nuevo' : 'Analizar'; $('gcol').textContent = g.color === 'w' ? 'Llevabas blancas' : 'Llevabas negras';
     const start = ply ?? (V.d.t === 'yo' || V.d.t === 'rival' ? V.d.ply : 0); go(start); moves();
-    if (g.status === 'analizada') { const a = await D.getAnalysis(g.id).catch(() => null); if (openG !== g || !a) return; V.a = a; V.sg = signs(a.e, P.info); moves(); graph(); go(V.at); }
+    if (g.status === 'analizada') { const a = await D.getAnalysis(g.id).catch(() => null); if (openG !== g || !a) return; V.a = a; V.sg = signs(a.e, P.info); moves(); graph(); { const i = V.at; V.at = -9; go(i); } }
     else $('gg').replaceChildren(el('p', { className: 'soft', textContent: isPhone ? 'Pendiente de analizar desde el ordenador.' : 'Pendiente de analizar.' }));
   }
   function moves() {

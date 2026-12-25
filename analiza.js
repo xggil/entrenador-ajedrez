@@ -8,12 +8,12 @@ export const SIGN = { 4: '??', 2: '?', 6: '?!', 1: '!', 7: '□' };
 export const SIGNW = { 4: 'Error grave', 2: 'Error', 6: 'Jugada dudosa', 1: 'Buena', 7: 'Única' };
 
 export function positions(g) { const c = new Chess(g.fen || START), fens = [c.fen()], info = []; for (const u of g.moves.split(' ')) { const n = c.moves().length, m = c.move(mv(u)); info.push({ san: m.san, u, piece: m.piece, cap: !!m.captured, legal: n, t: m.color }); fens.push(c.fen()); } return { fens, info, end: c }; }
-/* Signo de cada jugada a partir de las valoraciones */
+/* Signo de cada jugada, con los umbrales de Lichess (5, 10 y 15 puntos de probabilidad de ganar) */
 export function signs(e, info) {
   return info.map((m, i) => {
     const s = m.t === 'w' ? 1 : -1, a = win(e[i][0] * s), b = win(e[i + 1][0] * s), d = m.u === e[i][1] ? 0 : Math.max(0, a - b);
-    let g = d >= 30 ? 4 : d >= 20 ? 2 : d >= 10 ? 6 : 0;
-    if (!g && m.u === e[i][1] && m.legal > 1 && e[i][2] != null) { const gap = a - win(e[i][2] * s), back = m.cap && i && info[i - 1].cap && info[i - 1].u.slice(2, 4) === m.u.slice(2, 4); if (!back) g = gap >= 20 ? 7 : gap >= 10 ? 1 : 0; }
+    let g = d >= 15 ? 4 : d >= 10 ? 2 : d >= 5 ? 6 : 0;
+    if (!g && m.u === e[i][1] && m.legal > 1 && e[i][2] != null) { const gap = a - win(e[i][2] * s), back = m.cap && i && info[i - 1].cap && info[i - 1].u.slice(2, 4) === m.u.slice(2, 4); if (!back) g = gap >= 15 ? 7 : gap >= 8 ? 1 : 0; }
     return { d, g };
   });
 }
@@ -29,7 +29,7 @@ export function summarize(g, e, P) {
     if (k < 0) return;
     const t = g.clocks?.[i] ?? null, prev = i ? sg[i - 1].d : 0, c = new Chess(P.fens[i + 1]); let hit = false;
     try { const r = c.move(mv(e[i + 1][1])); hit = !!r.captured || c.inCheck(); } catch {}
-    errs.push({ p: i, u: m.u, b: e[i][1], a: e[i][0], c: e[i + 1][0], d: Math.round(d), g: q, f, s: st, m: m.piece, k: prev >= 15 ? 'ocasion' : hit ? 'golpe' : 'plan', t, q: g.kind === 'online' && t !== null && t < 10 });
+    errs.push({ p: i, u: m.u, b: e[i][1], a: e[i][0], c: e[i + 1][0], d: Math.round(d), g: q, f, s: st, m: m.piece, k: prev >= 10 ? 'ocasion' : hit ? 'golpe' : 'plan', t, q: g.kind === 'online' && t !== null && t < 10 });
   });
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null; sum.acc = [avg(acc.me), avg(acc.op)];
   return { summary: sum, errors: errs };
@@ -55,7 +55,7 @@ async function makeExercises(g, P, e, errors, depth, stop) {
     const side = P.info[x.p].t, last = x.p ? P.info[x.p - 1].u : '';
     if (x.k === 'plan' && x.f === 1) { // decisión de medio juego: valorar y encontrar una buena jugada
       let r; await evaluate([{ k: 0, fen: P.fens[x.p], pv: 4 }], depth, (_, q) => { r = q; }, stop); if (!r) continue;
-      const s = side === 'w' ? 1 : -1, top = win(r.cp * s), ok = r.lines.filter(l => top - win(l.cp * s) <= 4).map(l => l.pv[0]);
+      const s = side === 'w' ? 1 : -1, top = win(r.cp * s), ok = r.lines.filter(l => top - win(l.cp * s) <= 3).map(l => l.pv[0]);
       out.push(row(g, x, 'plan', P.fens[x.p], { cp: r.cp, ok, pv: r.lines[0].pv.slice(0, 8), last, bad: x.u }));
     } else {
       const sol = await solve(P.fens[x.p], e[x.p], depth, stop); if (sol) out.push(row(g, x, 'tactica', P.fens[x.p], { sol, last, bad: x.u, th: [PH[x.f], x.k === 'ocasion' ? 'castigar un error' : 'no dejar escapar'] }));
@@ -69,7 +69,7 @@ const row = (g, x, kind, fen, data) => ({ id: `g:${g.id}:${x.p}`, kind, fen, dat
 async function solve(fen, first, depth, stop) {
   const sol = [], c = new Chess(fen), s = c.turn() === 'w' ? 1 : -1; let cur = first;
   for (let i = 0; i < 3; i++) {
-    if (!cur?.[1] || cur[2] === null || win(cur[0] * s) - win(cur[2] * s) < (i ? 15 : 12)) break;
+    if (!cur?.[1] || cur[2] === null || win(cur[0] * s) - win(cur[2] * s) < 10) break;
     c.move(mv(cur[1])); sol.push(cur[1]); if (c.isGameOver()) break;
     const ask = async () => { let r = null; await evaluate([{ k: 0, fen: c.fen(), pv: 2 }], depth, (_, q) => { r = [q.cp, q.best, q.cp2 ?? null]; }, stop); return r; };
     const rep = await ask(); if (!rep?.[1]) break; c.move(mv(rep[1])); if (c.isGameOver()) break; const nx = await ask(); if (!nx) break; sol.push(rep[1]); cur = nx;

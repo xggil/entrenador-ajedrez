@@ -152,6 +152,7 @@ const btn = (d, n, a) => { $('dunno').hidden = !d; $('next').hidden = !n; $('aga
 const cid = n => line.side + n.k;
 
 async function start(card, repeat) {
+  if ($('train').hidden || owner !== 'ab') { stale = true; return; }
   const me = ++run; canMove = false; $('note').textContent = ''; $('moves').textContent = ''; btn(0, 0, 0); arrow();
   if (!cards.size) { say1(studies.length ? 'No hay ningún capítulo activado.' : 'Todavía no hay estudios.'); $('ctx').textContent = 'Ve a Repertorio para activarlos o cargarlos.'; return; }
   card ||= choose();
@@ -271,7 +272,7 @@ const cur = (q, f) => document.querySelectorAll(q).forEach(b => f(b) ? b.setAttr
 async function view(v) {
   const ap = ['train', 'lines', 'rep', 'stats'].includes(v);
   for (const s of VIEWS) $(s).hidden = s !== v;
-  $('sub').hidden = !ap; $('tabs').hidden = $('acc').hidden = v === 'login';
+  $('sub').hidden = !ap; document.querySelector('header h1').classList.toggle('on', !ap); $('tabs').hidden = $('acc').hidden = v === 'login';
   cur('#sub button', b => b.dataset.v === v); cur('#tabs button', b => b.dataset.m === (ap ? 'ap' : v)); X.exercises.stop();
   if (v === 'rep') rep(); if (v === 'cta') account(); if (v === 'lines') { if (stale) await build(); showLines(); } if (v === 'stats') { flush(); showStats(); }
   if (v === 'par') X.games.show(); if (v === 'inf') X.reports.show(); if (v === 'tac') X.exercises.show('tactica'); if (v === 'pla') X.exercises.show('plan');
