@@ -123,8 +123,8 @@ export function initGames(X) {
     const f = filtered(), pend = games.filter(g => g.status !== 'analizada').length; $('gc').textContent = games.length ? `${games.length} partidas: ${games.length - pend} analizadas, ${pend} pendientes` : 'Todavía no hay partidas';
     $('gan').textContent = `Analizar pendientes (${f.filter(g => g.status !== 'analizada').length})`; if (isPhone) { $('gan').hidden = true; $('gph').hidden = !pend; }
     $('gl').replaceChildren(...f.slice(0, shown).map(g => {
-      const meta = el('span', { className: 'soft mt' }, icon(g), ` ${date(g)} · ${g.kind === 'lenta' ? g.event || 'Presencial' : g.event + ' ' + (g.tc || '')}`), b = el('div', { className: 'gr', role: 'button', tabIndex: 0 },
-        el('b', { className: 'rs r' + mine(g), textContent: g.result || '–', title: g.result ? '' : 'Sin resultado' }), nameLine(g), meta, devLabel(g) || el('span', { className: 'dev' }), g.summary ? chips(g) : el('span', { className: 'chips soft', textContent: 'Pendiente' }), g.summary?.acc[0] != null ? accBar(g) : el('span', { className: 'acc' }));
+      const meta = el('span', { className: 'soft mt' }, icon(g), ` ${date(g)} · ${g.kind === 'lenta' ? (/^\d{4}$/.test(g.event || '') ? '' : g.event) || 'Presencial' : g.event + ' ' + (g.tc || '')}`), b = el('div', { className: 'gr', role: 'button', tabIndex: 0 },
+        el('b', { className: 'rs r' + mine(g) + (g.result === '1/2-1/2' ? ' ta' : ''), textContent: g.result || '–', title: g.result ? '' : 'Sin resultado' }), nameLine(g), meta, devLabel(g) || el('span', { className: 'dev' }), g.summary ? chips(g) : el('span', { className: 'chips soft', textContent: 'Pendiente' }), g.summary?.acc[0] != null ? accBar(g) : el('span', { className: 'acc' }));
       b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(g); } };
       b.onclick = () => open(g); return b;
     }), f.length > shown ? el('button', { textContent: `Ver más (${f.length - shown})`, onclick: () => { shown += 60; rows(); } }) : '');
