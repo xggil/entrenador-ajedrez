@@ -53,11 +53,13 @@ export function initGames(X) {
   /* al abrir la app: según la frecuencia elegida */
   pg.auto = () => { const d = cfg().gfreq ?? 1; if (d && (L.account() || cfg().ccuser) && Date.now() - (cfg().g?.at || 0) > d * 864e5) pg.sync(true); };
 
+  /* Chrome frena las pestañas tapadas; un tono inaudible mientras se analiza lo evita (sale el icono del altavoz) */
+  let ac = null; const awake = on => { try { if (on) { ac = new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 25; g.gain.value = .004; o.connect(g).connect(ac.destination); o.start(); ac.resume(); } else { ac?.close(); ac = null; } } catch {} };
   /* ---- análisis ---- */
   pg.run = async list => {
     if (halt) return; const todo = list || filtered().filter(g => g.status !== 'analizada').sort((a, b) => (a.kind === 'online') - (b.kind === 'online') || (b.played_at || '').localeCompare(a.played_at || ''));
     if (!todo.length) { $('gm').textContent = 'No hay partidas pendientes con este filtro.'; return; }
-    halt = { stop: false }; $('gan').hidden = true; $('gstop').hidden = false; const t0 = Date.now(); let n = 0, err = 0, ex = 0;
+    halt = { stop: false }; awake(true); $('gan').hidden = true; $('gstop').hidden = false; const t0 = Date.now(); let n = 0, err = 0, ex = 0;
     for (const g of todo) {
       if (halt.stop) break; const tag = `${n + 1} de ${todo.length}: ${g.white} – ${g.black}`; $('gm').textContent = 'Analizando ' + tag;
       try {
@@ -66,7 +68,7 @@ export function initGames(X) {
         Object.assign(g, { status: 'analizada', summary: r.summary, errors: r.errors }); X.newExercises(g.id, r.exercises); ex += r.exercises.length; n++; if (!$('par').hidden && !openG) rows();
       } catch (e) { console.error(e); if (++err > 2) { $('gm').textContent = 'El análisis ha fallado: ' + (e.message || 'error del motor') + '.'; break; } }
     }
-    const stop = halt.stop; halt = null; $('gan').hidden = false; $('gstop').hidden = true; if (err <= 2) $('gm').textContent = `${stop ? 'Parado. ' : ''}${n} ${n === 1 ? 'partida analizada' : 'partidas analizadas'}, ${ex} ejercicios nuevos.`; if (!$('par').hidden && !openG) pg.show(); if (openG && list?.includes(openG)) open(openG);
+    const stop = halt.stop; halt = null; awake(false); $('gan').hidden = false; $('gstop').hidden = true; if (err <= 2) $('gm').textContent = `${stop ? 'Parado. ' : ''}${n} ${n === 1 ? 'partida analizada' : 'partidas analizadas'}, ${ex} ejercicios nuevos.`; if (!$('par').hidden && !openG) pg.show(); if (openG && list?.includes(openG)) open(openG);
   };
 
   /* ---- lista ---- */
