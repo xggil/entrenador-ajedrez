@@ -1,5 +1,5 @@
 // Red primero; si no hay conexión, lo último guardado. Solo archivos propios.
-const C = 'ajedrez-8';
+const C = 'ajedrez-9';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

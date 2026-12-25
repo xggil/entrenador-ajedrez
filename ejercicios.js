@@ -41,7 +41,7 @@ export function initExercises(X) {
     if (!e) { board.set(new Chess().fen(), false, null); $(p + 'q').textContent = 'No quedan ejercicios aquí por ahora'; $(p + 'x').textContent = kind === 'plan' ? 'Salen al analizar partidas lentas, de lo que cargue Claude y de las líneas del repertorio ya valoradas.' : 'Salen de los errores de tus partidas analizadas. Mientras tanto, elige los de Lichess.'; return; }
     recent = [e.id, ...recent].slice(0, 12); const c = new Chess(e.fen); cur = { e, c, i: 0, t0: now(), ok: true, side: c.turn(), p, me, val: null, bad: '' }; board.set(e.fen, cur.side === 'b', e.data.last); origin(); kind === 'plan' ? askValue() : askMove();
   };
-  function origin() { const { e, p } = cur, g = e.game_id && X.games.list().find(g => g.id === e.game_id); $(p + 'x').textContent = e.source === 'lichess' ? 'Problema de Lichess' : e.source === 'claude' ? 'Preparado por Claude' : e.source === 'rep' ? 'De tu repertorio' : g ? `De tu partida ${g.white} – ${g.black}` : 'De tus partidas'; }
+  function origin() { const { e, p } = cur, g = e.game_id && X.games.list().find(g => g.id === e.game_id); $(p + 'x').textContent = e.source === 'lichess' ? 'Problema de Lichess' : e.source === 'claude' ? 'Preparado por Claude' : e.source === 'rep' ? 'De tu repertorio' : g ? `De tu partida ${X.games.names(g)}` : 'De tus partidas'; }
   const q = (t, c = '') => { $(cur.p + 'q').textContent = t; $(cur.p + 'q').className = 'q ' + c; };
   const btn = (p, sol, next, more) => { $(p + 'sol').hidden = !sol; $(p + 'more').hidden = !next; if (!more) $(p + 'game').hidden = $(p + 'flag').hidden = true; };
   const who = () => cur.side === 'w' ? 'Juegan blancas' : 'Juegan negras';

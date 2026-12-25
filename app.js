@@ -413,7 +413,7 @@ async function putStudy(s) {
   if (old) studies[studies.indexOf(old)] = s; else studies.push(s);
 }
 function account() {
-  const u = L.account(); $('who').textContent = user.email; $('lis').textContent = u ? 'Conectado como ' + u + ' en este dispositivo.' : 'Conecta tu cuenta para traer tus estudios, también los privados. La app solo podrá leerlos.';
+  const u = L.account(); $('uno').value = cfg.nombre || ''; $('uap').value = cfg.apellido || ''; $('who').textContent = user.email; $('lis').textContent = u ? 'Conectado como ' + u + ' en este dispositivo.' : 'Conecta tu cuenta para traer tus estudios, también los privados. La app solo podrá leerlos.';
   $('lic').textContent = u ? 'Desconectar' : 'Conectar con Lichess'; $('lic').className = u ? '' : 'main'; $('sync').hidden = !u;
 }
 let syncing = false;
@@ -425,11 +425,12 @@ async function sync(quiet) {
     const seen = {}; for (const s of studies) (seen[s.name] ||= []).push(s);
     for (const g of Object.values(seen)) if (g.length > 1) for (const s of g) if (!s.alias) { const b = s.chapters.filter(c => sideOf(c) === 'b').length; s.alias = `${s.name} (${b * 2 > s.chapters.length ? 'negras' : 'blancas'})`; await D.saveStudy(s); }
     say2((todo.length ? `Listo: ${todo.length - bad.length} estudios actualizados.` : 'Todo está al día.') + (bad.length ? ' Sin jugadas que leer: ' + bad.join(', ') + '.' : ''));
-    if (todo.length) { studies.sort((a, b) => title(a).localeCompare(title(b))); const was = cards.size; await build(); scopes(); if (!was) start(); else count(); if (!$('lines').hidden) showLines(); }
+    if (todo.length) { studies.sort((a, b) => title(a).localeCompare(title(b))); const was = cards.size; await build(); scopes(); if (!was) start(); else count(); if (!$('lines').hidden) showLines(); X.games.refresh(); }
   } catch (e) { say2(e.message || 'No se ha podido sincronizar.'); }
   syncing = false; $('sync').disabled = false; if (!$('cta').hidden) account();
 }
 $('sync').onclick = () => sync();
+for (const [i, k] of [['uno', 'nombre'], ['uap', 'apellido']]) $(i).onchange = e => { cfg[k] = e.target.value.trim(); saveCfg(); $('unm').textContent = 'Guardado.'; };
 $('lic').onclick = async () => { if (L.account()) { await L.disconnect(); account(); } else L.connect(); };
 $('out').onclick = async () => { await flush(); await D.sb.auth.signOut(); location.reload(); };
 const authErr = e => /not invited|no invitado|saving new user/i.test(e.message) ? 'Ese correo no está invitado.' : /invalid login/i.test(e.message) ? 'Correo o contraseña incorrectos.' : /not confirmed/i.test(e.message) ? 'Falta confirmar el correo. Mira tu bandeja de entrada.' : /already registered/i.test(e.message) ? 'Ese correo ya tiene cuenta. Pulsa Entrar.' : /password/i.test(e.message) ? 'La contraseña tiene que tener al menos 8 caracteres.' : 'No se ha podido entrar. ' + e.message;
@@ -448,7 +449,7 @@ async function enter(u, justLinked) {
     await load(); await build(); scopes();
     if (cards.size) start(); else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Conecta tu cuenta de Lichess para traer tus estudios.'; if (!studies.length) view('cta'); } else say1('Trayendo tus estudios de Lichess…');
     if (justLinked) saveCfg(); X.exercises.ready();
-    Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); }).catch(e => console.error(e)).then(() => sync(cards.size > 0)).then(() => X.games.auto());
+    Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); }).catch(e => console.error(e)).then(() => sync(cards.size > 0)).then(() => X.games.auto()).then(() => X.games.upgrade()).catch(e => console.error(e));
   } catch (e) { say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
 let linked = false, linkErr = ''; try { linked = await L.finishConnect(); } catch (e) { linkErr = e.message; }

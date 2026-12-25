@@ -17,21 +17,30 @@ export function signs(e, info) {
     return { d, g };
   });
 }
+/* Precisión como la de Lichess: media ponderada por la tensión de cada momento, combinada con la media armónica */
+const w10 = cp => win(Math.max(-1000, Math.min(1000, cp)));
+export function accuracy(cps, color, first = 'w') {
+  const W = cps.map(w10), n = W.length - 1; if (n < 2) return null; const size = Math.max(2, Math.min(8, Math.floor(n / 10))), wins = [];
+  for (let i = 0; i < Math.min(size, W.length) - 2; i++) wins.push(W.slice(0, size)); for (let i = 0; i + size <= W.length; i++) wins.push(W.slice(i, i + size));
+  const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); }, wt = wins.map(a => Math.max(.5, Math.min(12, sd(a)))); let sw = 0, sa = 0, sh = 0, k = 0;
+  for (let i = 0; i < n; i++) { if ((i % 2 === 0) !== (color === first)) continue; const d = (W[i] - W[i + 1]) * (color === 'w' ? 1 : -1), a = d <= 0 ? 100 : Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * d) - 3.166924740191411 + 1)), q = wt[i] ?? wt.at(-1); sw += q; sa += q * a; sh += 1 / Math.max(1, a); k++; }
+  return k ? Math.round((sa / sw + k / sh) / 2 * 10) / 10 : null;
+}
 const material = fen => (fen.split(' ')[0].match(/[nbrq]/gi) || []).length;
 const phase = (i, fen) => material(fen) <= 6 ? 2 : i < 20 ? 0 : 1;
 export function summarize(g, e, P) {
-  const sg = signs(e, P.info), sum = { acc: [], n: [0, 0, 0], r: [0, 0, 0], f: [0, 0, 0], s: [0, 0, 0], c15: e[Math.min(30, e.length - 1)][0] }, acc = { me: [], op: [] }, errs = [];
+  const sg = signs(e, P.info), sum = { v: 2, acc: [], good: 0, n: [0, 0, 0], r: [0, 0, 0], f: [0, 0, 0], s: [0, 0, 0], c15: e[Math.min(30, e.length - 1)][0] }, errs = [];
   P.info.forEach((m, i) => {
-    const me = m.t === g.color, { d, g: q } = sg[i]; acc[me ? 'me' : 'op'].push(Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * d) - 3.1669)));
+    const me = m.t === g.color, { d, g: q } = sg[i];
     const k = q === 6 ? 0 : q === 2 ? 1 : q === 4 ? 2 : -1; if (k >= 0) sum[me ? 'n' : 'r'][k]++;
-    if (!me) return;
+    if (!me) return; if (q === 1 || q === 7) sum.good++;
     const s = m.t === 'w' ? 1 : -1, w0 = win(e[i][0] * s), st = w0 >= 70 ? 0 : w0 <= 30 ? 2 : 1, f = phase(i, P.fens[i]); sum.f[f]++; sum.s[st]++;
     if (k < 0) return;
     const t = g.clocks?.[i] ?? null, prev = i ? sg[i - 1].d : 0, c = new Chess(P.fens[i + 1]); let hit = false;
     try { const r = c.move(mv(e[i + 1][1])); hit = !!r.captured || c.inCheck(); } catch {}
     errs.push({ p: i, u: m.u, b: e[i][1], a: e[i][0], c: e[i + 1][0], d: Math.round(d), g: q, f, s: st, m: m.piece, k: prev >= 10 ? 'ocasion' : hit ? 'golpe' : 'plan', t, q: g.kind === 'online' && t !== null && t < 10 });
   });
-  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null; sum.acc = [avg(acc.me), avg(acc.op)];
+sum.acc = [accuracy(e.map(x => x[0]), g.color, P.info[0]?.t || 'w')];
   return { summary: sum, errors: errs };
 }
 
