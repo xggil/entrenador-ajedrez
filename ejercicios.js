@@ -43,7 +43,7 @@ export function initExercises(X) {
   };
   function origin() { const { e, p } = cur, g = e.game_id && X.games.list().find(g => g.id === e.game_id); $(p + 'x').textContent = e.source === 'lichess' ? 'Problema de Lichess' : e.source === 'claude' ? 'Preparado por Claude' : e.source === 'rep' ? 'De tu repertorio' : g ? `De tu partida ${g.white} – ${g.black}` : 'De tus partidas'; }
   const q = (t, c = '') => { $(cur.p + 'q').textContent = t; $(cur.p + 'q').className = 'q ' + c; };
-  const btn = (p, sol, next, more) => { $(p + 'sol').hidden = !sol; $(p + 'next').hidden = !next; $(p + 'more').hidden = !more; };
+  const btn = (p, sol, next, more) => { $(p + 'sol').hidden = !sol; $(p + 'more').hidden = !next; if (!more) $(p + 'game').hidden = $(p + 'flag').hidden = true; };
   const who = () => cur.side === 'w' ? 'Juegan blancas' : 'Juegan negras';
 
   /* ---- táctica ---- */
@@ -69,14 +69,14 @@ export function initExercises(X) {
   }
   function askPlan() {
     q('¿Cuál es el plan de las ' + (cur.side === 'w' ? 'blancas' : 'negras') + '?'); $('po').hidden = false; const o = cur.e.data.opts.map(x => ({ ...x })).sort(() => Math.random() - .5);
-    $('po').replaceChildren(...o.map(x => { const b = el('button', { textContent: x.t }); b.onclick = () => { if (!x.ok) { cur.ok = false; cur.bad ||= x.t; b.className = 'no'; b.disabled = true; $('pn').append(el('p', { textContent: 'No: ' + x.why })); return; } $('po').querySelectorAll('button').forEach(z => z.disabled = true); b.className = 'yes'; $('pn').replaceChildren(el('p', { textContent: x.why })); cur.e.data.ok?.length ? askGood() : planDone(cur.ok, null); }; return b; }));
+    $('po').replaceChildren(...o.map(x => { const b = el('button', { textContent: x.t }); b.onclick = () => { if (!x.ok) { cur.ok = false; cur.bad ||= x.t; b.className = 'no'; b.disabled = true; $('pn').replaceChildren(el('p', {}, el('b', { className: 'err', textContent: 'No. ' }), x.why)); return; } $('po').querySelectorAll('button').forEach(z => z.disabled = true); b.className = 'yes'; $('po').hidden = true; $('pn').replaceChildren(el('p', {}, el('b', { className: 'good', textContent: x.t + '. ' }), x.why)); cur.e.data.ok?.length ? askGood() : planDone(cur.ok, null); }; return b; }));
   }
   function askGood() {
     q(cur.e.data.opts ? 'Empieza el plan: ¿qué juegas?' : who() + '. Busca una buena jugada'); btn('p', 1, 0, 0);
     board.ask((f, t) => { const u = cur.e.data.ok.find(x => x.slice(0, 4) === f + t), c = new Chess(cur.e.fen); let m; try { m = c.move({ from: f, to: t, promotion: u?.[4] || 'q' }); } catch { return; } if (!u) { cur.ok = false; cur.bad ||= f + t; board.flash(t); q('No es ' + say(m.san) + '. Prueba otra vez.', 'ko'); return; } board.ask(null); board.play(u); planDone(cur.ok, u); });
   }
   function planDone(ok, u) {
-    const d = cur.e.data, out = []; $('pv').querySelectorAll('button').forEach(b => b.disabled = true); q(ok && cur.vs === 1 ? 'Muy bien' : ok ? 'Bien' : 'Repasa esta posición', ok ? 'ok' : '');
+    const d = cur.e.data, out = []; $('pv').hidden = $('po').hidden = true; q(ok && cur.vs === 1 ? 'Muy bien' : ok ? 'Bien' : 'Repasa esta posición', ok ? 'ok' : '');
     if (d.ok) out.push(el('p', { textContent: `${d.ok.length > 1 ? 'Jugadas buenas' : 'La buena'}: ${d.ok.map(x => lineOf(cur.e.fen, [x])).join(', ')}.` })); else if (d.best) out.push(el('p', { textContent: `El motor sigue con ${lineOf(cur.e.fen, [d.best])}.` }));
     if (d.bad) out.push(el('p', { textContent: `En la partida jugaste ${lineOf(cur.e.fen, [d.bad])}.` })); if (d.pv?.length) out.push(el('p', { textContent: 'Continuación: ' + lineOf(cur.e.fen, d.pv.slice(0, 7)) + '.' })); if (d.txt) out.push(el('p', { className: 'coach', textContent: d.txt }));
     $('pn').append(...out); if (!u && d.ok) board.arrow(d.ok[0]); btn('p', 0, 0, 0); finish((cur.vs ?? 0) * .4 + (ok ? .6 : 0), ok && cur.vs > 0);
