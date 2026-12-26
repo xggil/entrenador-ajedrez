@@ -1,7 +1,8 @@
 // Análisis de una partida: signos, etiquetas de los errores y ejercicios que salen de ellos.
-import { Chess } from './chess.js?v=15';
-import { START } from './core.js?v=15';
-import { evaluate } from './engine.js?v=15';
+import { Chess } from './chess.js?v=16';
+import { START } from './core.js?v=16';
+import { evaluate } from './engine.js?v=16';
+import { typeAll } from './errores.js?v=16';
 export const win = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 export const SIGN = { 4: '??', 2: '?', 6: '?!', 1: '!', 7: '□' };
@@ -51,8 +52,8 @@ export async function analyse(g, stop, progress) {
   await evaluate(jobs, depth, (k, r, n) => { e[k] = [r.cp, r.best, r.cp2 ?? null]; pv[k] = r.pv; progress?.(n / jobs.length); }, stop);
   if (stop()) return null;
   const { summary, errors } = summarize(g, e, P), keep = {}; for (const x of errors) keep[x.p] = pv[x.p]?.slice(0, 8).join(' '), keep[x.p + 1] = pv[x.p + 1]?.slice(0, 8).join(' ');
-  signs(e, P.info).forEach((s, i) => { if ([2, 4, 6].includes(s.g) && !keep[i]) keep[i] = pv[i]?.slice(0, 8).join(' '); });
-  const exercises = await makeExercises(g, P, e, errors, depth, stop); if (stop()) return null;
+  signs(e, P.info).forEach((s, i) => { if ([2, 4, 6].includes(s.g)) keep[i + 1] ||= pv[i + 1]?.slice(0, 8).join(' '); if ([2, 4, 6].includes(s.g) && !keep[i]) keep[i] = pv[i]?.slice(0, 8).join(' '); });
+  typeAll(g, P, errors, e, keep, g.errors); const exercises = await makeExercises(g, P, e, errors, depth, stop); if (stop()) return null;
   return { summary, errors, analysis: { depth, e, pv: keep }, exercises };
 }
 

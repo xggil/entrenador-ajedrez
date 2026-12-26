@@ -1,9 +1,9 @@
 // Repertorio: aperturas, capítulos y líneas. Todo se guarda en la app; Lichess solo para importar a mano.
-import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=15';
-import { Chess } from './chess.js?v=15';
-import * as I from './importa.js?v=15';
-import { evaluate } from './engine.js?v=15';
-import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=15';
+import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=16';
+import { Chess } from './chess.js?v=16';
+import * as I from './importa.js?v=16';
+import { evaluate } from './engine.js?v=16';
+import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=16';
 const DEPTH = 18, HOLE_PLY = 24, YEAR = /^\s*(19|20)\d\d\s*$/;
 
 export function initBook(X) {
@@ -125,7 +125,7 @@ export function initBook(X) {
     const run = async () => {
       const sel = P.filter(p => p.in.checked || p.pick?.size); if (!sel.length) { msg.textContent = 'Marca al menos un estudio.'; return undefined; } if (busy) return undefined;
       if (mode.value === 'sustituir' && !await confirmar('Sustituir', 'Los capítulos que ya tengas perderán los cambios que hayas hecho en la app.', 'Sustituir')) return undefined; busy = true; const out = []; let k = 0;
-      for (const p of sel) { msg.textContent = `Importando ${p.s.name} (${++k} de ${sel.length})…`; try { await load(p); const ids = p.pick?.size && p.pick.size < p.chs.length ? p.pick : null; if (p.year) { const n = await X.games.importRows(p.chs.filter(c => !ids || ids.has(c.id)).map(c => c.g), mode.value === 'copia' ? 'sumar' : mode.value); out.push(`${p.s.name}: ${pl(n, 'partida nueva', 'partidas nuevas')}`); } else { const g = convertPgn(p.pgn).find(x => x.id === p.s.id); g.name = p.s.name; g.remote_updated = p.s.updatedAt; const r = await putStudy(g, ids, mode.value); out.push(`${p.s.name}: ${pl(r.neu, 'capítulo nuevo', 'capítulos nuevos')}${r.moves ? `, ${pl(r.moves, 'jugada nueva', 'jugadas nuevas')}` : ''}`); } } catch (e) { console.error(e); out.push(`${p.s.name}: no se ha podido importar`); } }
+      for (const p of sel) { msg.textContent = `Importando ${p.s.name} (${++k} de ${sel.length})…`; try { await load(p); const ids = p.pick?.size && p.pick.size < p.chs.length ? p.pick : null; if (p.year) { const n = await X.games.importRows(p.chs.filter(c => !ids || ids.has(c.id)).map(c => c.g), mode.value === 'copia' ? 'sumar' : mode.value); out.push(`${p.s.name}: ${X.games.told(n, X.games.dups)}`); } else { const g = convertPgn(p.pgn).find(x => x.id === p.s.id); g.name = p.s.name; g.remote_updated = p.s.updatedAt; const r = await putStudy(g, ids, mode.value); out.push(`${p.s.name}: ${pl(r.neu, 'capítulo nuevo', 'capítulos nuevos')}${r.moves ? `, ${pl(r.moves, 'jugada nueva', 'jugadas nuevas')}` : ''}`); } } catch (e) { console.error(e); out.push(`${p.s.name}: no se ha podido importar`); } }
       bk.sort(); X.stale(); X.scopes(); busy = false; return out;
     };
     const pr = sheet('Importar de Lichess', [box, el('label', { className: 'fld' }, 'Si ya lo tienes en la app', mode), msg], [['Cancelar', null], ['Importar', run, 'main']], 'wide');

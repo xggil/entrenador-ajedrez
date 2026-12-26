@@ -1,5 +1,5 @@
 // Los archivos con versión no cambian: salen de lo guardado. Lo demás, red primero y lo guardado si no hay conexión.
-const C = 'ajedrez-15';
+const C = 'ajedrez-16';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 const keep = (k, r) => { if (r.ok) { const c = r.clone(); caches.open(C).then(x => x.put(k, c)); } return r; };

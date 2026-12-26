@@ -1,22 +1,25 @@
 // Partidas: carga, análisis en el ordenador, lista, visor y cruce con el repertorio.
-import { Chess } from './chess.js?v=15';
-import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree } from './core.js?v=15';
-import * as I from './importa.js?v=15';
-import { analyse, positions, signs, summarize, win, SIGN, SIGNW } from './analiza.js?v=15';
-import { explain } from './causas.js?v=15';
-import { menu, form, confirmar, sheet, toast } from './ui.js?v=15';
+import { Chess } from './chess.js?v=16';
+import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=16';
+import * as I from './importa.js?v=16';
+import { analyse, positions, summarize } from './analiza.js?v=16';
+import { typeAll } from './errores.js?v=16';
+import { menu, form, confirmar, sheet, toast } from './ui.js?v=16';
 export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
 export function initGames(X) {
-  const { $, el, D, L, board } = X, pg = {}; let games = [], halt = null, shown = 40, openG = null, book = null, busy = false;
+  const { $, el, D, L, board } = X, pg = {}; let games = [], halt = null, shown = 40, book = null, busy = false;
   const cfg = () => X.cfg(); pg.list = () => games;
   pg.load = async () => { games = (await D.loadGames()).sort((a, b) => (b.played_at || '').localeCompare(a.played_at || '')); const n = await D.notedIds().catch(() => new Set()); for (const g of games) g.noted = n.has(g.id); IX = null; };
 
   /* ---- tus partidas en cada posición ---- */
   let IX = null; const posIndex = () => { if (IX) return IX; IX = new Map(); for (const g of games) { const ks = keysOf(g.fen, g.moves.split(' ')), seen = new Set(); ks.forEach((k, i) => { if (seen.has(k)) return; seen.add(k); const a = IX.get(k); if (a) a.push([g, i]); else IX.set(k, [[g, i]]); }); } return IX; };
   pg.count = k => posIndex().get(k)?.length || 0;
-  pg.explore = k => { const all = posIndex().get(k) || [], on = active(true), S = on ? new Set(filtered(true)) : null, a = S ? all.filter(([g]) => S.has(g)) : all, nx = new Map(), o = { n: a.length, res: 0, pts: 0, filtered: on }; for (const [g, i] of a) { const u = g.moves.split(' ')[i], x = u && (nx.get(u) || { u, n: 0, res: 0, pts: 0 }), v = !g.result ? null : g.result === '1/2-1/2' ? .5 : (g.result === '1-0') === (g.color === 'w') ? 1 : 0; if (x) { x.n++; nx.set(u, x); } if (v !== null) { o.res++; o.pts += v; if (x) { x.res++; x.pts += v; } } } o.next = [...nx.values()].sort((a, b) => b.n - a.n); return o; };
-  pg.byPos = (k, t) => { F.pos = { k, t }; shown = 40; openG = null; X.view('par'); };
+  /* f: {col, kind}. Jugadas que siguieron tus partidas desde la posición k */
+  pg.explore = (k, f = {}) => { const a = (posIndex().get(k) || []).filter(([g]) => (!f.col || g.color === f.col) && (!f.kind || g.kind === f.kind)), nx = new Map(), o = { n: a.length, res: 0, pts: 0 }; for (const [g, i] of a) { const u = g.moves.split(' ')[i], x = u && (nx.get(u) || { u, n: 0, res: 0, pts: 0 }), v = !g.result ? null : g.result === '1/2-1/2' ? .5 : (g.result === '1-0') === (g.color === 'w') ? 1 : 0; if (x) { x.n++; nx.set(u, x); } if (v !== null) { o.res++; o.pts += v; if (x) { x.res++; x.pts += v; } } } o.next = [...nx.values()].sort((a, b) => b.n - a.n); return o; };
+  pg.byPos = (k, t, f = {}) => { Object.assign(F, F0, { pos: { k, t }, col: f.col || '', k: f.kind || 'all' }); $('gq').value = ''; shown = 40; X.view('par'); };
+  /* Partidas de una lista cualquiera, por ejemplo las de un dato de Informes */
+  pg.inBook = (col, k, u) => !!index()[col].get(k)?.mv.has(u);
 
   /* ---- cruce con el repertorio ---- */
   function index() {
@@ -78,37 +81,36 @@ export function initGames(X) {
     const old = games.filter(g => g.status === 'analizada' && g.summary?.v !== 2); if (!old.length) return; let n = 0;
     for (let i = 0; i < old.length; i += 25) {
       const part = old.slice(i, i + 25), A = new Map((await D.getAnalyses(part.map(g => g.id))).map(r => [r.id, r.analysis])), send = [];
-      for (const g of part) { const a = A.get(g.id); if (!a) continue; const r = summarize(g, a.e, positions(g)); g.summary = r.summary; g.errors = r.errors; send.push(D.updateGame(g.id, { summary: r.summary, errors: r.errors })); n++; await X.wait(0); }
-      await Promise.all(send); if (!$('par').hidden && !openG) { rows(); $('gm').textContent = `Actualizando el recuento: ${n} de ${old.length}.`; }
+      for (const g of part) { const a = A.get(g.id); if (!a) continue; const P = positions(g), r = summarize(g, a.e, P); g.summary = r.summary; g.errors = typeAll(g, P, r.errors, a.e, a.pv, g.errors); send.push(D.updateGame(g.id, { summary: r.summary, errors: r.errors })); n++; await X.wait(0); }
+      await Promise.all(send); if (!$('par').hidden) { rows(); $('gm').textContent = `Actualizando el recuento: ${n} de ${old.length}.`; }
     }
-    if (!$('par').hidden && !openG) $('gm').textContent = '';
+    if (!$('par').hidden) $('gm').textContent = '';
   };
-  pg.refresh = () => { if (!$('par').hidden && !openG) rows(); };
+  pg.refresh = () => { if (!$('par').hidden) rows(); };
 
   /* ---- carga ---- */
-  pg.sync = async quiet => {
-    if (busy) return; busy = true; const c = cfg(), G = c.g ||= {}, msg = t => { if (!quiet || games.length === 0) $('gm').textContent = t; }, have = new Map(games.map(g => [g.id, g])); let added = 0; const errs = [];
-    const add = async rows => { const nw = rows.filter(r => { const o = have.get(r.id); return !o || o.moves !== r.moves || (o.result !== r.result && r.result); }); if (!nw.length) return; const send = nw.map(r => ({ ...r, status: have.get(r.id)?.moves === r.moves ? have.get(r.id).status : 'pendiente' })); for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id); if (o) Object.assign(o, r, { _d: undefined }); else { games.push(r); have.set(r.id, r); added++; } } };
+  /* Misma partida: mismas jugadas y mismo tipo. En las online manda su identificador */
+  const same = r => games.find(g => g.id !== r.id && g.moves === r.moves && (g.fen || null) === (r.fen || null) && (r.kind === 'lenta' || (r.source === 'propia' || g.source === 'propia') && (g.played_at || '').slice(0, 10) === (r.played_at || '').slice(0, 10))); pg.same = same;
+  pg.sync = async (quiet, only) => {
+    if (busy) return; busy = true; const c = cfg(), G = c.g ||= {}, msg = t => { if (!quiet || games.length === 0) $('gm').textContent = t; }, have = new Map(games.map(g => [g.id, g])), li = c.liuser || (c.gli !== 0 && L.account()); let added = 0, dup = 0; const errs = [];
+    const add = async rows => { const nw = rows.filter(r => { const o = have.get(r.id); if (!o) { if (same(r)) { dup++; return false; } return true; } dup++; return o.moves !== r.moves || (o.result !== r.result && r.result); }); if (!nw.length) return; const send = nw.map(r => ({ ...r, status: have.get(r.id)?.moves === r.moves ? have.get(r.id).status : 'pendiente' })); for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id); if (o) Object.assign(o, r, { _d: undefined }); else { games.push(r); have.set(r.id, r); added++; } } };
     const from = () => { const d = new Date(); d.setMonth(d.getMonth() - (c.gmonths || 3)); return +d; };
-    if (L.account()) {
-      if (c.gli !== 0) try { msg('Cargando partidas de Lichess…'); const t0 = G.li && G.lim === c.gmonths ? G.li : from(), t = Date.now(); await I.getLichess(L.account(), t0, add); G.li = t - 36e5; } catch (e) { errs.push('Lichess: ' + e.message); }
-    }
-    if (c.ccuser) try { msg('Cargando partidas de chess.com…'); const t0 = G.cc && G.ccm === c.gmonths && G.ccu === c.ccuser ? G.cc : from(), t = Date.now(); await I.getChesscom(c.ccuser, t0, async (r, m) => { msg('chess.com ' + m + '…'); await add(r); }); G.cc = t - 36e5; G.ccu = c.ccuser; G.ccm = c.gmonths; } catch (e) { errs.push('chess.com: ' + e.message); }
-    G.lim = c.gmonths; G.at = Date.now(); X.saveCfg(); games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || ''));
-    busy = false; IX = null; const p = games.filter(g => g.status !== 'analizada').length;
-    if (!quiet || added || errs.length) $('gm').textContent = (added ? `${added} partidas nuevas. ` : 'No hay partidas nuevas. ') + (p ? `${p} pendientes de analizar.` : '') + (errs.length ? ' ' + errs.join(' ') : '');
-    if (!$('par').hidden && !openG) pg.show();
+    if (li && only !== 'cc') try { msg('Cargando partidas de Lichess…'); const t0 = !only && G.li && G.lim === c.gmonths && (G.liu || li) === li ? G.li : from(), t = Date.now(); await I.getLichess(li, t0, add); G.li = t - 36e5; G.liu = li; G.lim = c.gmonths; } catch (e) { errs.push('Lichess: ' + e.message); }
+    if (c.ccuser && only !== 'li') try { msg('Cargando partidas de chess.com…'); const t0 = !only && G.cc && G.ccm === c.gmonths && G.ccu === c.ccuser ? G.cc : from(), t = Date.now(); await I.getChesscom(c.ccuser, t0, async (r, m) => { msg('chess.com ' + m + '…'); await add(r); }); G.cc = t - 36e5; G.ccu = c.ccuser; G.ccm = c.gmonths; } catch (e) { errs.push('chess.com: ' + e.message); }
+    if (!only) G.at = Date.now(); X.saveCfg(); games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || ''));
+    busy = false; IX = null; if (!quiet || added || errs.length) $('gm').textContent = (errs.length && !added && !dup ? '' : pg.told(added, quiet ? 0 : dup)) + (errs.length ? ' ' + errs.join(' ') : '');
+    if (!$('par').hidden) pg.show();
   };
   /* Partidas de un estudio de Lichess. sumar: lo que falte; sustituir: manda Lichess */
   pg.importRows = async (rs, mode, quiet) => {
-    const have = new Map(games.map(g => [g.id, g])), send = []; let n = 0; const MT = rs.some(r => have.has(r.id)) ? await D.allMt() : new Map();
+    const have = new Map(games.map(g => [g.id, g])), send = [], seen = new Set(); let n = 0; pg.dups = 0; const MT = rs.some(r => have.has(r.id)) ? await D.allMt() : new Map();
     for (const r of rs) {
-      const o = have.get(r.id); if (!o) { send.push({ ...r, status: 'pendiente' }); n++; continue; } const same = o.moves === r.moves; let mt = r.mt;
-      if (mode !== 'sustituir' && MT.get(r.id) && same) { const t = buildTree({ fen: r.fen || '', mt: MT.get(r.id) }); if (r.mt) mergeTree(t, buildTree({ fen: r.fen || '', mt: r.mt })); mt = toMt(t); }
-      if (mode === 'sustituir') send.push({ ...r, mt, color: o.color, status: same ? o.status : 'pendiente' }); else if (same) { const d = {}; if ((mt || null) !== (MT.get(r.id) || null)) d.mt = mt; for (const k of ['played_at', 'white_elo', 'black_elo', 'result', 'opening']) if (o[k] == null && r[k] != null) d[k] = r[k]; if (Object.keys(d).length) { await D.updateGame(o.id, d); Object.assign(o, d); o.noted = !!(mt || MT.get(r.id)); delete o.mt; } }
+      const o = have.get(r.id); if (!o) { if (same(r) || seen.has(r.moves)) { pg.dups++; continue; } seen.add(r.moves); send.push({ ...r, status: 'pendiente' }); n++; continue; } pg.dups++; const eq = o.moves === r.moves; let mt = r.mt;
+      if (mode !== 'sustituir' && MT.get(r.id) && eq) { const t = buildTree({ fen: r.fen || '', mt: MT.get(r.id) }); if (r.mt) mergeTree(t, buildTree({ fen: r.fen || '', mt: r.mt })); mt = toMt(t); }
+      if (mode === 'sustituir') send.push({ ...r, mt, color: o.color, status: eq ? o.status : 'pendiente' }); else if (eq) { const d = {}; if ((mt || null) !== (MT.get(r.id) || null)) d.mt = mt; for (const k of ['played_at', 'white_elo', 'black_elo', 'result', 'opening']) if (o[k] == null && r[k] != null) d[k] = r[k]; if (Object.keys(d).length) { await D.updateGame(o.id, d); Object.assign(o, d); o.noted = !!(mt || MT.get(r.id)); delete o.mt; } }
     }
     for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id), x = { ...r, noted: !!r.mt }; delete x.mt; if (o) Object.assign(o, x, { _d: undefined }); else games.push(x); }
-    order(); if (!quiet && !$('par').hidden && !openG) pg.show(); return n;
+    order(); if (!quiet && !$('par').hidden) pg.show(); return n;
   };
   const order = () => { games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || '')); IX = null; };
   /* Partida metida a mano o desde una planilla */
@@ -118,26 +120,28 @@ export function initGames(X) {
   pg.tags = g => ({ Event: g.event || '?', Date: g.played_at ? g.played_at.slice(0, 10).replace(/-/g, '.') : '????.??.??', White: pg.player(g, 'w'), Black: pg.player(g, 'b'), Result: g.result || '*', WhiteElo: g.white_elo, BlackElo: g.black_elo, TimeControl: g.tc });
   pg.allPgn = async () => { const M = await D.allMt(), o = []; for (const g of games) { o.push(toPgn(buildTree({ fen: g.fen || '', mt: M.get(g.id) || g.moves }), g.fen, pg.tags(g))); if (o.length % 40 === 0) await X.wait(0); } return o.join('\n'); };
   /* al abrir la app: según la frecuencia elegida */
-  pg.auto = () => { const d = cfg().gfreq ?? 1; if (d && (L.account() || cfg().ccuser) && Date.now() - (cfg().g?.at || 0) > d * 864e5) pg.sync(true); };
+  pg.auto = () => { const d = cfg().gfreq ?? 1; if (d && (L.account() || cfg().liuser || cfg().ccuser) && Date.now() - (cfg().g?.at || 0) > d * 864e5) pg.sync(true); };
 
   /* Chrome frena las pestañas tapadas; un tono inaudible mientras se analiza lo evita (sale el icono del altavoz) */
   let ac = null, wl = null; const awake = async on => { try { if (on) wl = await navigator.wakeLock?.request('screen'); else { wl?.release(); wl = null; } } catch {} if (isPhone) return; try { if (on) { ac = new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 25; g.gain.value = .004; o.connect(g).connect(ac.destination); o.start(); ac.resume(); } else { ac?.close(); ac = null; } } catch {} };
   document.addEventListener('visibilitychange', () => { if (document.hidden && isPhone && halt) halt.stop = true; }); // en el móvil el sistema congela la app: mejor parar y dejarla pendiente
   /* ---- análisis ---- */
-  pg.run = async list => {
-    if (halt) return; const todo = list || filtered().filter(g => g.status !== 'analizada').sort((a, b) => (a.kind === 'online') - (b.kind === 'online') || (b.played_at || '').localeCompare(a.played_at || ''));
+  pg.run = async (list, tellOne) => {
+    if (halt) return toast('Ya hay un análisis en marcha.'); const todo = list || filtered().filter(g => g.status !== 'analizada').sort((a, b) => (a.kind === 'online') - (b.kind === 'online') || (b.played_at || '').localeCompare(a.played_at || ''));
     if (!todo.length) { $('gm').textContent = 'No hay partidas pendientes con este filtro.'; return; }
-    halt = { stop: false }; awake(true); $('gstop').hidden = false; const one = list?.length === 1 && openG === list[0], tell = t => { if (one && openG === list[0]) { $('gn').replaceChildren(el('p', {}, el('b', { textContent: t })), el('p', { className: 'soft', textContent: isPhone ? 'No cambies de app ni bloquees el móvil hasta que termine.' : 'Puedes seguir viendo la partida.' }), el('button', { textContent: 'Parar', onclick: () => { if (halt) halt.stop = true; } })); } else $('gm').textContent = t; }; if (one) $('gan1').disabled = true; const t0 = Date.now(); let n = 0, err = 0, ex = 0;
+    halt = { stop: false }; awake(true); rows(); const one = list?.length === 1, tell = t => { if (one) tellOne?.(t); else { $('gm').textContent = t; } }; const t0 = Date.now(); let n = 0, err = 0, ex = 0;
     for (const g of todo) {
       if (halt.stop) break; const tag = `${n + 1} de ${todo.length}: ${pg.names(g)}`; tell(one ? 'Analizando… 0 %' : 'Analizando ' + tag);
       try {
         const r = await analyse(g, () => halt.stop, f => { tell(one ? `Analizando… ${Math.round(f * 100)} %` : `Analizando ${tag} (${Math.round(f * 100)} %)` + (n ? `. Quedan unos ${Math.max(1, Math.round((Date.now() - t0) / n * (todo.length - n) / 60000))} min` : '')); }); if (!r) break;
         await D.dropGameExercises(g.id); if (r.exercises.length) await D.saveExercises(r.exercises); await D.updateGame(g.id, { status: 'analizada', summary: r.summary, errors: r.errors, analysis: r.analysis, analysed_at: new Date().toISOString() });
-        Object.assign(g, { status: 'analizada', summary: r.summary, errors: r.errors, cps: r.analysis.e.map(x => x[0]) }); X.newExercises(g.id, r.exercises); ex += r.exercises.length; n++; if (!$('par').hidden && !openG) rows();
+        Object.assign(g, { status: 'analizada', summary: r.summary, errors: r.errors, cps: r.analysis.e.map(x => x[0]) }); X.newExercises(g.id, r.exercises); ex += r.exercises.length; n++; if (!$('par').hidden) rows();
       } catch (e) { console.error(e); if (++err > 2) { $('gm').textContent = 'El análisis ha fallado: ' + (e.message || 'error del motor') + '.'; break; } }
     }
-    const stop = halt.stop; halt = null; awake(false); $('gan1').disabled = false; $('gstop').hidden = true; if (err <= 2) $('gm').textContent = `${stop ? 'Parado. ' : ''}${n} ${n === 1 ? 'partida analizada' : 'partidas analizadas'}, ${ex} ejercicios nuevos.`; if (!$('par').hidden && !openG) pg.show(); if (openG && list?.includes(openG)) { open(openG); if (stop) toast('Parado. La partida sigue pendiente.'); }
+    const stop = halt.stop; halt = null; awake(false); if (!one && err <= 2) $('gm').textContent = `${stop ? 'Parado. ' : ''}${n} ${n === 1 ? 'partida analizada' : 'partidas analizadas'}, ${ex} ejercicios nuevos.`; if (!$('par').hidden) pg.show(); if (one && stop) toast('Parado. La partida sigue pendiente.'); return n;
   };
+
+  pg.halt = () => { if (halt) halt.stop = true; }; pg.running = () => !!halt;
 
   /* ---- lista ---- */
   const F0 = { k: 'all', q: '', ev: '', pl: '', col: '', res: '', from: '', to: '', s: '', pos: null }, F = { ...F0 };
@@ -151,11 +155,14 @@ export function initGames(X) {
   /* Nombres en español de las aperturas más buscadas, para que la lupa las encuentre */
   const ES = [['Sicilian', 'siciliana'], ['French', 'francesa'], ['Queens? Gambit|Queen.s Gambit', 'gambito de dama'], ['Slav', 'eslava'], ['Kings Indian|King.s Indian', 'india de rey'], ['Queens Indian|Queen.s Indian', 'india de dama'], ['Nimzo', 'nimzoindia'], ['English', 'inglesa'], ['Italian', 'italiana'], ['Ruy Lopez|Spanish', 'española'], ['Scandinavian', 'escandinava'], ['Dutch', 'holandesa'], ['Scotch', 'escocesa'], ['Vienna', 'vienesa'], ['Kings? Gambit|King.s Gambit', 'gambito de rey'], ['Philidor', 'philidor'], ['Russian|Petrov', 'petrov rusa'], ['Catalan', 'catalana'], ['London', 'londres'], ['Alekhine', 'alekhine'], ['Pirc', 'pirc'], ['Benoni', 'benoni'], ['Modern', 'moderna'], ['Four Knights', 'cuatro caballos'], ['Bishops Opening|Bishop.s Opening', 'apertura de alfil']].map(([a, b]) => [new RegExp(a, 'i'), b]);
   pg.OP = g => ES.filter(([r]) => r.test(g.opening || '')).map(x => x[1]).join(' ');
+  const FAMS = { "Queen's Gambit": 'Gambito de dama', "King's Gambit": 'Gambito de rey', 'English Opening': 'Inglesa', 'Italian Game': 'Italiana', 'Ruy Lopez': 'Española', 'Ruy Lopez Opening': 'Española', 'Four Knights Game': 'Cuatro caballos', 'Vienna Game': 'Vienesa', 'Scotch Game': 'Escocesa', 'Bishop\'s Opening': 'Apertura de alfil', 'Slav Defense': 'Eslava', 'Semi-Slav Defense': 'Semieslava', 'Sicilian Defense': 'Siciliana', 'French Defense': 'Francesa', 'Caro-Kann Defense': 'Caro-Kann', 'Scandinavian Defense': 'Escandinava', 'Dutch Defense': 'Holandesa', "King's Indian Defense": 'India de rey', "King's Indian Attack": 'Ataque indio de rey', "Queen's Indian Defense": 'India de dama', 'Nimzo-Indian Defense': 'Nimzoindia', 'Nimzo Indian Defense': 'Nimzoindia', 'Indian Defense': 'India', 'Indian Game': 'India', "Petrov's Defense": 'Petrov', 'Russian Game': 'Petrov', 'Pirc Defense': 'Pirc', 'Modern Defense': 'Moderna', "Alekhine's Defense": 'Alekhine', 'Alekhine Defense': 'Alekhine', "Philidor Defense": 'Philidor', "Philidor's Defense": 'Philidor', 'Benoni Defense': 'Benoni', 'London System': 'Londres', 'Catalan Opening': 'Catalana', "Queen's Pawn Game": 'Peón de dama', "Queen's Pawn Opening": 'Peón de dama', "King's Pawn Game": 'Peón de rey', "King's Pawn Opening": 'Peón de rey', "Queen's Gambit Accepted": 'Gambito de dama aceptado', "Queen's Gambit Declined": 'Gambito de dama rehusado', 'Reti Opening': 'Réti', 'Réti Opening': 'Réti', 'Zukertort Opening': 'Zukertort', 'Three Knights Opening': 'Tres caballos', "Bird Opening": 'Bird', 'Englund Gambit': 'Gambito Englund', 'Benko Gambit': 'Gambito Benko', 'Budapest Defense': 'Budapest', 'Old Indian Defense': 'India antigua', 'Bogo-Indian Defense': 'Bogoindia', 'Tarrasch Defense': 'Tarrasch', 'Trompowsky Attack': 'Trompowsky' };
+  pg.openName = n => FAMS[n] || FAMS[n.replace(/’/g, "'")] || n;
   const mine = g => !g.result ? 2 : g.result === '1/2-1/2' || (g.result === '1-0') === (g.color === 'w') ? 1 : 0;
   const date = g => g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' }) : 'sin fecha';
   function rows() {
     const f = filtered(), P = games.filter(g => g.status !== 'analizada'), pk = k => P.filter(g => g.kind === k).length, tile = (k, n, t, ic, sub) => el('button', { className: 'gt1 ' + k + (n ? '' : ' z'), onclick: () => { F.k = F.k === k ? 'all' : k; shown = 40; rows(); }, ariaLabel: `${n} ${t}` }, el('span', { className: 'gn0' }, ic || '', el('b', { textContent: n.toLocaleString('es') })), el('span', { textContent: t }), sub ? el('span', { className: 'soft', textContent: sub }) : '');
-    const T = [tile('lenta', games.filter(g => g.kind === 'lenta').length, 'Presenciales', icon({ kind: 'lenta' })), tile('online', games.filter(g => g.kind === 'online').length, 'Online', icon({ kind: 'online' })), tile('pend', P.length, 'Por analizar', '', P.length ? [pk('lenta') && `${pk('lenta')} presenciales`, pk('online') && `${pk('online')} online`].filter(Boolean).join(', ') : 'Todo al día')]; T.forEach((t, i) => t.setAttribute('aria-pressed', F.k === ['lenta', 'online', 'pend'][i])); $('gtiles').replaceChildren(...T);
+    const T = [tile('lenta', games.filter(g => g.kind === 'lenta').length, 'Presenciales', icon({ kind: 'lenta' })), tile('online', games.filter(g => g.kind === 'online').length, 'Online', icon({ kind: 'online' })), tile('pend', P.length, 'Por analizar', '', P.length ? [pk('lenta') && `${pk('lenta')} presenciales`, pk('online') && `${pk('online')} online`].filter(Boolean).join(', ') : 'Todo al día')]; T.forEach((t, i) => t.setAttribute('aria-pressed', F.k === ['lenta', 'online', 'pend'][i]));
+    const pf = f.filter(g => g.status !== 'analizada').length; if (!isPhone && (halt || pf)) T[2] = el('div', { className: 'gpw' }, T[2], el('button', { className: 'gab', textContent: halt ? 'Parar' : pf === P.length ? 'Analizar' : `Analizar estas ${pf}`, onclick: () => halt ? pg.halt() : pg.run() })); $('gtiles').replaceChildren(...T);
     $('gph').hidden = !(isPhone && P.length && F.k === 'pend'); chipsRow(f.length);
     $('gl').replaceChildren(...f.slice(0, shown).map(g => {
       const meta = el('span', { className: 'soft mt' }, icon(g), ` ${date(g)} · ${g.kind === 'lenta' ? (/^\d{4}$/.test(g.event || '') ? '' : g.event) || 'Presencial' : g.event + ' ' + (g.tc || '')}`), b = el('div', { className: 'gr', role: 'button', tabIndex: 0 },
@@ -176,76 +183,43 @@ export function initGames(X) {
     const top = (M, k, t) => [...M].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => el('button', { onclick: () => { F[k] = n; F.q = ''; $('gq').value = ''; B.hidden = true; shown = 40; rows(); } }, el('span', { className: 'soft', textContent: t }), ' ' + n, el('span', { className: 'soft', textContent: ` (${c})` }))); const o = [...top(E, 'ev', 'Torneo'), ...top(L2, 'pl', 'Rival')]; B.hidden = !o.length; B.replaceChildren(...o);
   }
   let qT; $('gq').oninput = e => { F.q = e.target.value; clearTimeout(qT); qT = setTimeout(() => { shown = 40; rows(); suggest(); }, 160); }; $('gq').onfocus = suggest; $('gq').onblur = () => setTimeout(() => { $('gsug').hidden = true; }, 200);
-  $('gpos').onclick = () => X.go('pos');
+  $('gadd').onclick = () => pg.loadMenu();
   $('gfb').onclick = async () => { const r = await form('Filtros', [{ k: 'col', t: 'Color', opts: [['', 'Los dos'], ['w', 'Con blancas'], ['b', 'Con negras']], v: F.col }, { k: 'res', t: 'Resultado', opts: [['', 'Todos'], ...Object.entries(RES)], v: F.res }, { k: 's', t: 'Mostrar', opts: [['', 'Todas'], ...Object.entries(SN)], v: F.s }, { k: 'from', t: 'Desde', type: 'date', v: F.from }, { k: 'to', t: 'Hasta', type: 'date', v: F.to }], 'Aplicar'); if (r) { Object.assign(F, r); shown = 40; rows(); } };
-  pg.home = () => { openG = null; }; pg.remount = () => { if (openG) open(openG, V?.at || 0); };
-  pg.show = () => { if (openG) return; $('gview').hidden = true; $('glist').hidden = false; rows(); };
-  /* Ventana de carga */
+  pg.home = () => {}; pg.show = () => rows();
+  /* ---- añadir partidas ---- */
+  const go = v => e => e.target.closest('dialog').end(v), ask = (title, k, note, extra = []) => {
+    const c = cfg(), S = {}, sel = (n, o, v) => { S[n] = el('select', {}, ...o.map(([a, b]) => el('option', { value: a, textContent: b }))); S[n].value = v; return S[n]; }, u = el('input', { type: 'text', value: c[k] || (k === 'liuser' ? L.account() : '') || '', autocapitalize: 'off', spellcheck: false }), err = el('p', { className: 'err' });
+    return sheet(title, [el('label', { className: 'fld' }, 'Tu usuario', u), el('div', { className: 'set' }, el('label', { className: 'fld' }, 'Desde hace', sel('m', [[1, '1 mes'], [3, '3 meses'], [6, '6 meses'], [12, '1 año'], [36, '3 años']], c.gmonths || 3)), el('label', { className: 'fld' }, 'Cargar solas', sel('f', [[1, 'Cada día'], [7, 'Cada semana'], [0, 'Solo a mano']], c.gfreq ?? 1))), el('p', { className: 'soft', textContent: note }), err, el('button', { className: 'main wd', textContent: 'Cargar', onclick: e => { const x = u.value.trim(); if (!x) { err.textContent = 'Escribe tu usuario.'; return; } Object.assign(c, { [k]: x, gmonths: +S.m.value, gfreq: +S.f.value }); X.saveCfg(); go('sync')(e); } }), ...extra]);
+  };
   pg.loadMenu = async () => {
-    const c = cfg(), I2 = {}, sel = (k, o, v) => { I2[k] = el('select', {}, ...o.map(([a, b]) => el('option', { value: a, textContent: b }))); I2[k].value = v; return I2[k]; }; I2.cc = el('input', { type: 'text', value: c.ccuser || '', autocapitalize: 'off', spellcheck: false }); const err = el('p', { className: 'err' }), go = v => e => e.target.closest('dialog').end(v);
-    const v = await sheet('Cargar partidas', [el('h3', { textContent: 'Online' }), el('label', { className: 'fld' }, 'Usuario de chess.com', I2.cc), el('p', { className: 'soft', textContent: L.account() ? `Lichess: ${L.account()}.` : 'Para Lichess, conecta tu cuenta en Cuenta.' }), el('div', { className: 'set' }, el('label', { className: 'fld' }, 'Desde hace', sel('m', [[1, '1 mes'], [3, '3 meses'], [6, '6 meses'], [12, '1 año'], [36, '3 años']], c.gmonths || 3)), el('label', { className: 'fld' }, 'Cargar solas', sel('f', [[1, 'Cada día'], [7, 'Cada semana'], [0, 'Solo a mano']], c.gfreq ?? 1))), err, el('button', { className: 'main wd', textContent: 'Cargar', onclick: e => { const u = I2.cc.value.trim(); if (!u && !L.account()) { err.textContent = 'Escribe tu usuario de chess.com o conecta Lichess en Cuenta.'; return; } Object.assign(c, { ccuser: u, gmonths: +I2.m.value, gfreq: +I2.f.value }); X.saveCfg(); go('sync')(e); } }), el('h3', { textContent: 'Presenciales' }), ...[['Foto de una planilla', 'foto'], ['Meterla a mano en el tablero', 'mano'], ['Pegar un PGN', 'pgn'], ['Importar de un estudio de Lichess', 'li']].map(([t, k]) => el('button', { className: 'mi', textContent: t, onclick: go(k) }))]);
-    if (v === 'sync') pg.sync(); if (v === 'foto' || v === 'mano') X.sheet.open('', v); if (v === 'li') X.book.importLichess(); if (v === 'pgn') { const r = await form('Pegar un PGN', [{ k: 't', t: 'PGN de la partida', type: 'area', req: true }], 'Seguir'); if (r) X.sheet.open(r.t, 'pgn'); }
+    const v = await menu('Añadir partidas', [['Planilla', 'foto'], ['Manual', 'mano'], ['Importar PGN', 'pgn'], ['Lichess', 'li'], ['Chess.com', 'cc']]);
+    if (v === 'foto' || v === 'mano') return X.sheet.open('', v); if (v === 'pgn') return importPgn();
+    if (v === 'cc' && await ask('Chess.com', 'ccuser', 'Las que ya tengas no se repiten.') === 'sync') return pg.sync(false, 'cc');
+    if (v === 'li') { const r = await ask('Lichess', 'liuser', 'Las que ya tengas no se repiten.', [el('button', { className: 'mi', textContent: 'Importar un estudio', onclick: go('est') })]); if (r === 'sync') return pg.sync(false, 'li'); if (r === 'est') return X.book.importLichess(); }
   };
-  $('gstop').onclick = () => { if (halt) halt.stop = true; }; $('gback').onclick = () => { openG = null; pg.show(); };
-  /* Datos y borrado */
-  $('gmenu').onclick = async () => {
-    const g = openG, ph = g.kind === 'lenta', v = await menu(pg.names(g), [['Variantes y notas', 'ana'], ['Buscar esta posición en mis partidas', 'pos'], ['Añadir al repertorio', 'rep'], [g.status === 'analizada' ? 'Analizar de nuevo' : 'Analizar', 'run'], ph && ['Corregir datos', 'data'], ph && ['Corregir jugadas', 'mov'], ['Cambiar mi color', 'col'], g.url && ['Abrir el original', 'url'], ['Borrar partida', 'del', 'err']]), us = g.moves.split(' ').slice(0, V.at);
-    if (v === 'ana') X.ana.game(g, V.at, V.a?.notes); if (v === 'pos') { pg.byPos(keysOf(g.fen, us).at(-1), us.length ? seq(V.P.info.slice(Math.max(0, V.at - 3), V.at).map(i => i.san), Math.max(0, V.at - 3)) : 'inicial'); } if (v === 'rep') { if (!us.length) return toast('Avanza hasta la jugada que quieras guardar.'); X.book.addLine(us, g.fen, g.color); } if (v === 'run') pg.run([g]); if (v === 'url') window.open(g.url, '_blank', 'noopener'); if (v === 'mov') X.sheet.edit(g);
-    if (v === 'col') { const c2 = g.color === 'w' ? 'b' : 'w', d = { color: c2 }; if (V.a) { g.color = c2; const r = summarize(g, V.a.e, V.P); d.summary = r.summary; d.errors = r.errors; D.dropGameExercises(g.id).then(() => X.newExercises(g.id, [])).catch(() => {}); } await D.updateGame(g.id, d).then(() => { Object.assign(g, d); delete g._d; open(g); }).catch(() => toast('No se ha podido guardar.')); }
-    if (v === 'data') { const r = await form('Datos de la partida', [{ k: 'white', t: 'Blancas', v: g.white }, { k: 'white_elo', t: 'Elo blancas', type: 'number', v: g.white_elo || '' }, { k: 'black', t: 'Negras', v: g.black }, { k: 'black_elo', t: 'Elo negras', type: 'number', v: g.black_elo || '' }, { k: 'result', t: 'Resultado', opts: [['', 'Sin resultado'], ['1-0', '1-0'], ['0-1', '0-1'], ['1/2-1/2', 'Tablas']], v: g.result || '' }, { k: 'event', t: 'Torneo', v: evName(g) }, { k: 'd', t: 'Fecha', type: 'date', v: (g.played_at || '').slice(0, 10) }]); if (r) { const d = { white: r.white || 'Rival', black: r.black || 'Rival', white_elo: +r.white_elo || null, black_elo: +r.black_elo || null, result: r.result || null, event: r.event || null, played_at: r.d ? r.d + 'T12:00:00Z' : null }; await D.updateGame(g.id, d).then(() => { Object.assign(g, d); delete g._h; order(); open(g); }).catch(() => toast('No se ha podido guardar.')); } }
-    if (v === 'del' && await confirmar('Borrar partida', `Se borra ${pg.names(g)} con su análisis, tus notas y sus ejercicios. No se puede deshacer.`, 'Borrar')) await D.deleteGame(g.id).then(() => { games = games.filter(x => x !== g); IX = null; X.newExercises(g.id, []); openG = null; pg.show(); }).catch(() => toast('No se ha podido borrar.'));
-  };
-  $('gvar').onclick = () => X.ana.game(openG, V.at, V.a?.notes);
+  async function importPgn() {
+    const ta = el('textarea', { rows: 7, placeholder: 'Pega aquí una o varias partidas' }), fi = el('input', { type: 'file', accept: '.pgn,.txt,text/plain,application/x-chess-pgn', hidden: true, onchange: async () => { if (fi.files[0]) ta.value = await fi.files[0].text(); } }), err = el('p', { className: 'err' });
+    const t = await sheet('Importar PGN', [ta, el('label', { className: 'btn wd' }, 'Elegir un archivo', fi), err], [['Cancelar', null], ['Seguir', () => { if (ta.value.trim()) return ta.value; err.textContent = 'Pega un PGN o elige un archivo.'; return undefined; }, 'main']]); if (!t) return;
+    const gs = I.splitPgn(t); if (gs.length < 2) return X.sheet.open(t, 'pgn');
+    const wd = x => flat(x).split(/[^a-z0-9]+/).filter(z => z.length > 2); let mine = new Set([...wd(own()), ...wd(cfg().liuser || L.account() || ''), ...wd(cfg().ccuser || '')]); const hit = x => wd(x).filter(z => mine.has(z)).length, un = () => gs.filter(g => hit(g.h.White) === hit(g.h.Black)).length;
+    if (un() > gs.length / 2) { const n = new Map(); for (const g of gs) for (const x of [g.h.White, g.h.Black]) if (x) n.set(x, (n.get(x) || 0) + 1); const top = [...n].sort((a, b) => b[1] - a[1]).slice(0, 12), r = await form('¿Quién eres tú?', [{ k: 'n', t: 'Tu nombre en estas partidas', opts: top.map(([x, c]) => [x, `${x} (${c})`]) }], 'Importar'); if (!r) return; mine = new Set(wd(r.n)); }
+    const rs = []; let bad = 0; for (const { h, body } of gs) { try { const m = I.mainline(body, h.FEN); if (m.moves.length < 10) { bad++; continue; } const on = /lichess\.org|chess\.com/i.test(h.Site || ''), d = (h.Date || h.UTCDate || '').match(/^(\d{4})\.(\d\d)\.(\d\d)$/), el0 = x => +x || null; rs.push({ id: newId('p-'), source: 'propia', kind: on ? 'online' : 'lenta', played_at: d ? `${d[1]}-${d[2]}-${d[3]}T12:00:00Z` : null, white: h.White || 'Rival', black: h.Black || 'Rival', white_elo: el0(h.WhiteElo), black_elo: el0(h.BlackElo), color: hit(h.Black) > hit(h.White) ? 'b' : 'w', result: /^(1-0|0-1|1\/2-1\/2)$/.test(h.Result || '') ? h.Result : null, tc: h.TimeControl || null, event: h.Event && h.Event !== '?' ? h.Event : null, opening: h.Opening && h.Opening !== '?' ? h.Opening : null, url: null, fen: h.FEN || null, moves: m.moves.join(' '), clocks: m.clocks, mt: I.withNotes(body, h.FEN) }); } catch { bad++; } }
+    try { const n = await pg.importRows(rs, 'sumar'); toast(pg.told(n, pg.dups, bad)); $('gm').textContent = pg.told(n, pg.dups, bad); } catch (e) { console.error(e); toast('No se han podido guardar.'); }
+  }
+  pg.told = (n, d, bad) => `${n} ${n === 1 ? 'partida nueva' : 'partidas nuevas'}` + (d ? `, ${d} ya ${d === 1 ? 'estaba' : 'estaban'}` : '') + (bad ? `, ${bad} sin leer` : '') + '.';
 
-  /* ---- visor ---- */
-  let V = null; pg.open = (id, ply) => { const g = games.find(x => x.id === id); if (g) { openG = null; return X.view('par').then(() => open(g, ply)); } };
-  const BADS = [2, 4, 6];
-  async function open(g, ply) {
-    openG = g; $('glist').hidden = true; $('gview').hidden = false; board.mount('gb'); const P = positions(g); V = { g, P, at: -9, a: null, sg: null, d: pg.deviation(g), er: [], k: -1 };
-    $('gt').replaceChildren(nameLine(g)); fit($('gt')); $('gi').textContent = [g.result || 'sin resultado', date(g), g.event, g.tc, g.opening].filter(Boolean).join(' · '); $('gan1').hidden = g.status === 'analizada'; $('gvar').textContent = g.noted ? 'Variantes y notas ●' : 'Variantes y notas';
-    $('gsum').replaceChildren(); $('gg').replaceChildren(); $('gcur').textContent = ''; $('gn').replaceChildren(); $('ge').disabled = $('gep').disabled = true; $('gec').textContent = ''; rep();
-    if (g.status !== 'analizada') { go(ply ?? 0); moves(); $('gn').replaceChildren(el('p', { textContent: isPhone ? 'Pendiente de analizar. Puedes hacerlo aquí: tarda un poco y la pantalla se queda encendida.' : 'Pendiente de analizar.' })); return; }
-    const a = await D.getAnalysis(g.id).catch(() => null); if (openG !== g) return; if (!a) { go(ply ?? 0); moves(); $('gn').replaceChildren(el('p', { textContent: 'No se ha podido cargar el análisis. Comprueba la conexión.' })); return; }
-    V.a = a; V.sg = signs(a.e, P.info); V.er = V.sg.map((s, i) => BADS.includes(s.g) && P.info[i].t === g.color ? i : -1).filter(i => i >= 0); resume(); moves(); graph();
-    if (ply != null) { const k = V.er.indexOf(ply); if (k >= 0) error(k); else { comment(V.er.length ? 0 : -1); go(ply); } } else if (V.er.length) error(0); else { comment(-1); go(0); }
-  }
-  /* Tu mejor y tu peor momento, el recuento y la precisión */
-  function resume() {
-    const { g, a } = V, s = g.color === 'w' ? 1 : -1; let hi = 1, lo = 1; for (let i = 1; i < a.e.length; i++) { if (a.e[i][0] * s > a.e[hi][0] * s) hi = i; if (a.e[i][0] * s < a.e[lo][0] * s) lo = i; }
-    const b = (t, i) => el('button', { onclick: () => go(i) }, t + ': ', val(a.e[i][0], g.color), el('span', { className: 'soft', textContent: `(jugada ${mvNo(i - 1)})` })); $('gsum').replaceChildren(b('Mejor', hi), b('Peor', lo), g.summary ? chips(g) : '', g.summary?.acc[0] != null ? accBar(g) : '');
-  }
-  function rep() {
-    const { g, d, P } = V, o = []; const l = devLabel(g); if (l) { o.push(l); if (d.t !== 'final') { const w = [...(d.t === 'yo' ? d.r.main : d.r.mv)].slice(0, 5).map(u => line(P.fens[d.ply], [u])).join(' o '); o.push(`. ${d.t === 'yo' ? 'Tenías' : 'Tienes preparado'} ${w}`); } o.push(el('span', { className: 'soft', textContent: `. ${X.title(d.r.s)}, ${d.r.ch.name}.` })); }
-    $('gr').replaceChildren(...o); $('gr').hidden = !o.length; $('gr').onclick = () => go(d.t === 'final' ? d.ply : d.ply + 1);
-  }
-  function moves() {
-    $('gmv').replaceChildren(...V.P.info.map((m, i) => { const s = V.sg?.[i].g, b = el('button', { textContent: (i % 2 === 0 ? mvNo(i) + '. ' : '') + say(m.san) + (s ? SIGN[s] : ''), onclick: () => go(i + 1) }); b.className = (s === 4 ? 'xx' : s === 2 ? 'x' : s === 6 ? 'd' : s ? 'v' : '') + ((V.d.t === 'yo' || V.d.t === 'rival') && V.d.ply === i ? ' dv' : ''); b.dataset.i = i + 1; return b; }));
-  }
-  function graph() {
-    const e = V.a.e, n = e.length - 1, y = i => (100 - win(e[i][0])) * .8, pts = e.map((_, i) => `${i / n * 300},${y(i).toFixed(1)}`).join(' '), tk = []; for (let k = 5; 2 * k <= n; k += 5) tk.push(k);
-    $('gg').innerHTML = `<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Valoración a lo largo de la partida"><rect width="300" height="80" fill="var(--gk)"/><polygon points="0,80 ${pts} 300,80" fill="var(--gw)"/><line x1="0" x2="300" y1="40" y2="40" stroke="var(--soft)" stroke-width="1" vector-effect="non-scaling-stroke"/>${V.sg.map((s, i) => BADS.includes(s.g) && V.P.info[i].t === V.g.color ? `<line x1="${(i + 1) / n * 300}" x2="${(i + 1) / n * 300}" y1="0" y2="80" stroke="${s.g === 6 ? '#d98200' : 'var(--hit)'}" stroke-width="${s.g === 4 ? 3 : 2}" vector-effect="non-scaling-stroke"/>` : '').join('')}<line id="gc1" y1="0" y2="80" stroke="#2f7de1" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="tk">${tk.map(k => `<i class="${k % 10 ? '' : 'm'}" style="left:${2 * k / n * 100}%">${k % 10 ? '' : k}</i>`).join('')}</div>`;
-    $('gg').firstChild.onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); go(Math.round((ev.clientX - r.left) / r.width * n)); };
-  }
-  const line = (fen, us) => { const c = new Chess(fen), o = []; try { for (const u of us) o.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch {} return seq(o, plyOf(fen)); };
-  function error(k) { go(V.er[k] + 1); if (V.k !== k) comment(k); }
-  /* Ventana de comentarios: siempre a la vista, con el error elegido */
-  function comment(k) {
-    const { P, a, sg, g, er } = V; V.k = k; $('gep').disabled = k <= 0; $('ge').disabled = !er.length || k >= er.length - 1; $('gec').textContent = er.length ? `Error ${k + 1} de ${er.length}` : 'Sin errores';
-    if (k < 0) { $('gn').replaceChildren(el('p', { textContent: 'No tienes jugadas dudosas ni malas en esta partida.' })); return; }
-    const i = er[k], q = sg[i].g, A = a.e[i][0], B = a.e[i + 1][0], best = (a.pv[i] || a.e[i][1]).split(' ').filter(Boolean), ref = (a.pv[i + 1] || a.e[i + 1][1] || '').split(' ').filter(Boolean), mate = Math.abs(A) > 9000 || Math.abs(B) > 9000;
-    let txt = a.notes?.[i]; if (!txt) try { const r = explain({ fen: P.fens[i], u: P.info[i].u, best, ref, a: A, b: B, missed: i && sg[i - 1].d >= 10 }); txt = r.txt; } catch (e) { console.error(e); }
-    $('gn').replaceChildren(el('p', { className: 'ch' }, el('button', { className: 'q' + q, textContent: `${seq([P.info[i].san], i)}${SIGN[q]}`, onclick: () => go(i + 1) }), el('b', {}, mate ? '' : `Pierdo ${(Math.abs(A - B) / 100).toFixed(2).replace('.', ',')} `, '(', val(A, g.color), ' a ', val(B, g.color), ')')),
-      txt ? el('p', { textContent: txt }) : '', el('p', {}, el('b', { textContent: 'Mejor: ' }), line(P.fens[i], best.slice(0, 6))), ref.length ? el('p', { className: 'soft' }, 'Castigo: ' + line(P.fens[i + 1], ref.slice(0, 5))) : ''); $('gn').scrollTop = 0;
-  }
-  function go(i) {
-    const { P, a, sg, g, er } = V, n = P.info.length; i = Math.max(0, Math.min(n, i)); const step = i === V.at + 1; V.at = i;
-    if (step) board.play(P.info[i - 1].u); else board.set(P.fens[i], g.color === 'b', i ? P.info[i - 1].u : null);
-    if (a) { $('gcur').replaceChildren(i ? tight(P.info[i - 1].san, i - 1) + ' ' : 'Inicio ', val(a.e[i][0], g.color)); const k = er.indexOf(i - 1); if (k >= 0 && k !== V.k) comment(k); board.arrow(k >= 0 ? null : er.includes(i) ? a.e[i][1] : null); }
-    $('gmv').querySelectorAll('.on').forEach(x => x.classList.remove('on')); const b = $('gmv').querySelector(`[data-i="${i}"]`); if (b) { b.classList.add('on'); const M = $('gsc'), y = b.offsetTop + $('gmv').offsetTop; if (y < M.scrollTop || y > M.scrollTop + M.clientHeight - 36) M.scrollTop = Math.max(0, y - M.clientHeight / 2 + 16); }
-    const c1 = document.getElementById('gc1'); if (c1) c1.setAttribute('x1', i / n * 300), c1.setAttribute('x2', i / n * 300); $('gp').disabled = !i; $('gx').disabled = i === n;
-  }
-  $('gp').onclick = () => go(V.at - 1); $('gx').onclick = () => go(V.at + 1); $('ge').onclick = () => { if (V.k < V.er.length - 1) error(V.k + 1); }; $('gep').onclick = () => { if (V.k > 0) error(V.k - 1); };
-  $('gan1').onclick = () => pg.run([openG]);
-  document.addEventListener('keydown', e => { if ($('par').hidden || !openG || e.target.closest?.('select,input')) return; if (document.querySelector('dialog[open]')) return; if (e.key === 'ArrowLeft') go(V.at - 1); if (e.key === 'ArrowRight') go(V.at + 1); });
+  /* ---- una partida ---- */
+  pg.open = (id, ply, tab) => { const g = games.find(x => x.id === id); if (g) return X.ana.game(g, ply, tab); };
+  const open = g => X.ana.game(g); pg.nameLine = nameLine; pg.fit = fit; pg.chips = chips; pg.accBar = accBar; pg.val = val; pg.devLabel = devLabel; pg.tip = tip;
+  pg.about = g => [g.result || 'sin resultado', date(g), g.event, g.tc, g.opening].filter(Boolean).join(' · ');
+  /* Corregir, analizar de nuevo o borrar: al tocar los nombres. Devuelve lo que hay que hacer después */
+  pg.edit = async g => {
+    const ph = g.kind === 'lenta', v = await menu(pg.names(g), [ph && ['Corregir datos', 'data'], ph && ['Corregir jugadas', 'mov'], ['Cambiar mi color', 'col'], g.status === 'analizada' && ['Analizar de nuevo', 'run'], g.url && ['Abrir el original', 'url'], ['Borrar partida', 'del', 'err']]), bad = () => { toast('No se ha podido guardar.'); return null; };
+    if (v === 'run') return 'run'; if (v === 'url') window.open(g.url, '_blank', 'noopener'); if (v === 'mov') { X.sheet.edit(g); return null; }
+    if (v === 'col') { const c2 = g.color === 'w' ? 'b' : 'w', d = { color: c2 }, a = g.status === 'analizada' ? await D.getAnalysis(g.id).catch(() => null) : null; if (g.status === 'analizada' && !a) return bad(); if (a) { const h = { ...g, color: c2 }, P = positions(h), r = summarize(h, a.e, P); d.summary = r.summary; d.errors = typeAll(h, P, r.errors, a.e, a.pv); } return D.updateGame(g.id, d).then(() => { if (a) D.dropGameExercises(g.id).then(() => X.newExercises(g.id, [])).catch(() => {}); Object.assign(g, d); delete g._d; IX = null; return 'open'; }).catch(bad); }
+    if (v === 'data') { const r = await form('Datos de la partida', [{ k: 'white', t: 'Blancas', v: g.white }, { k: 'white_elo', t: 'Elo blancas', type: 'number', v: g.white_elo || '' }, { k: 'black', t: 'Negras', v: g.black }, { k: 'black_elo', t: 'Elo negras', type: 'number', v: g.black_elo || '' }, { k: 'result', t: 'Resultado', opts: [['', 'Sin resultado'], ['1-0', '1-0'], ['0-1', '0-1'], ['1/2-1/2', 'Tablas']], v: g.result || '' }, { k: 'event', t: 'Torneo', v: evName(g) }, { k: 'd', t: 'Fecha', type: 'date', v: (g.played_at || '').slice(0, 10) }]); if (r) { const d = { white: r.white || 'Rival', black: r.black || 'Rival', white_elo: +r.white_elo || null, black_elo: +r.black_elo || null, result: r.result || null, event: r.event || null, played_at: r.d ? r.d + 'T12:00:00Z' : null }; return D.updateGame(g.id, d).then(() => { Object.assign(g, d); delete g._h; order(); return 'open'; }).catch(bad); } }
+    if (v === 'del' && await confirmar('Borrar partida', `Se borra ${pg.names(g)} con su análisis, tus notas y sus ejercicios. No se puede deshacer.`, 'Borrar')) return D.deleteGame(g.id).then(() => { games = games.filter(x => x !== g); IX = null; X.newExercises(g.id, []); return 'gone'; }).catch(bad);
+    return null;
+  };
   return pg;
 }

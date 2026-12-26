@@ -1,6 +1,6 @@
 // Trae partidas de estudios de Lichess, de Lichess y de chess.com, y las deja todas con el mismo formato.
-import { Chess } from './chess.js?v=15';
-import { START, compact } from './core.js?v=15';
+import { Chess } from './chess.js?v=16';
+import { START, compact } from './core.js?v=16';
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
 const clk = s => { const m = s.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/); return m ? +m[1] * 3600 + +m[2] * 60 + Math.round(+m[3]) : null; };
 
@@ -21,7 +21,7 @@ export function splitPgn(t) {
     return { h, body: g.slice(head.length) };
   });
 }
-const withNotes = (body, fen) => { try { const t = compact(body, fen).text; return /[({$]/.test(t) ? t : null; } catch { return null; } };
+export const withNotes = (body, fen) => { try { const t = compact(body, fen).text; return /[({$]/.test(t) ? t : null; } catch { return null; } };
 const num = x => +x || null, res = r => /^(1-0|0-1|1\/2-1\/2)$/.test(r || '') ? r : null;
 
 /* Partidas lentas: un capítulo por partida. Tu bando es el del nombre que más se repite en el estudio */

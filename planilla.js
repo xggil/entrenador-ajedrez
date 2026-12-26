@@ -1,8 +1,8 @@
 // Partidas metidas a mano, pegadas o leídas de la foto de una planilla. La app comprueba que cada jugada sea legal.
-import { Chess } from './chess.js?v=15';
-import { START, readPgn, buildTree, toMt, mergeTree, mv, say, seq, newId } from './core.js?v=15';
-import { LECTOR } from './config.js?v=15';
-import { el, form, menu, sheet, toast, confirmar } from './ui.js?v=15';
+import { Chess } from './chess.js?v=16';
+import { START, readPgn, buildTree, toMt, mergeTree, mv, say, seq, newId } from './core.js?v=16';
+import { LECTOR } from './config.js?v=16';
+import { el, form, menu, sheet, toast, confirmar } from './ui.js?v=16';
 
 const PROMPT = `Esta foto es la planilla de una partida de ajedrez escrita a mano, seguramente en español (R=rey, D=dama, T=torre, A=alfil, C=caballo).
 Transcribe todas las jugadas en orden. Comprueba que cada una sea legal en la posición; si la letra admite varias lecturas, elige la que encaje con la posición y con las jugadas siguientes. Si aun así dudas, añade (?) justo detrás de esa jugada. No inventes jugadas: si una es ilegible, escribe [?].
@@ -88,7 +88,7 @@ export function initSheet(X) {
     const own = [cfg().nombre, cfg().apellido].filter(Boolean).join(' ') || 'Yo', fl = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), key = fl(cfg().apellido || cfg().nombre || '§'), meW = fl(E.h.white).includes(key), meB = fl(E.h.black).includes(key), c0 = meB && !meW ? 'b' : 'w', rv = c0 === 'w' ? E.h.black : E.h.white;
     const r = await form('Datos de la partida', [{ k: 'c', t: 'Llevabas', opts: [['w', 'Blancas'], ['b', 'Negras']], v: c0 }, { k: 'r', t: 'Rival', v: rv || '' }, { k: 're', t: 'Elo del rival', type: 'number', v: (c0 === 'w' ? E.h.be : E.h.we) || '' }, { k: 'me', t: 'Tu Elo', type: 'number', v: (c0 === 'w' ? E.h.we : E.h.be) || X.games.lastElo() || '' }, { k: 'res', t: 'Resultado', opts: [['', 'Sin resultado'], ['1-0', '1-0'], ['0-1', '0-1'], ['1/2-1/2', 'Tablas']], v: ['1-0', '0-1', '1/2-1/2'].includes(E.h.result) ? E.h.result : '' }, { k: 'ev', t: 'Torneo', v: E.h.event || '' }, { k: 'd', t: 'Fecha', type: 'date', v: E.h.date || new Date().toISOString().slice(0, 10) }], 'Guardar partida'); if (!r) return;
     const w = r.c === 'w', g = { id: newId('p-'), source: 'propia', kind: 'lenta', played_at: r.d ? r.d + 'T12:00:00Z' : null, white: w ? own : r.r || 'Rival', black: w ? r.r || 'Rival' : own, white_elo: +(w ? r.me : r.re) || null, black_elo: +(w ? r.re : r.me) || null, color: r.c, result: r.res || null, tc: null, event: r.ev || null, opening: null, url: null, fen: E.fen || null, moves: mvs, clocks: null, status: 'pendiente', summary: null, errors: null, mt: E.mt };
-    try { const same = X.games.list().find(x => x.moves === mvs); if (same && !await confirmar('Partida repetida', `Ya tienes una partida con las mismas jugadas: ${X.games.names(same)}.`, 'Guardar igualmente')) return; await X.games.add(g); E = null; toast('Partida guardada'); X.games.open(g.id); } catch (e) { console.error(e); S.textContent = 'No se ha podido guardar. Comprueba la conexión.'; }
+    try { const same = X.games.same(g); if (same) { if (await confirmar('Ya tienes esta partida', `Tiene las mismas jugadas que ${X.games.names(same)}, así que no se guarda otra vez.`, 'Abrir la que tengo')) { E = null; X.games.open(same.id); } return; } await X.games.add(g); E = null; toast('Partida guardada'); X.games.open(g.id); } catch (e) { console.error(e); S.textContent = 'No se ha podido guardar. Comprueba la conexión.'; }
   };
 
   /* ---- Cuenta: qué IA usar ---- */

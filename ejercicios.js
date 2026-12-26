@@ -1,6 +1,8 @@
 // Táctica y Planes. Los ejercicios vienen de tus partidas, de Claude y de la base abierta de Lichess.
-import { Chess } from './chess.js?v=15';
-import { say, seq, plyOf, evalText, evalWord, grade, weakness, lineEnds } from './core.js?v=15';
+import { Chess } from './chess.js?v=16';
+import { evaluate } from './engine.js?v=16';
+import { win } from './analiza.js?v=16';
+import { say, seq, plyOf, evalText, evalWord, grade, weakness, lineEnds } from './core.js?v=16';
 const GR = [['+−', 'ventaja decisiva blanca'], ['±', 'ventaja blanca'], ['⩲', 'ligera ventaja blanca'], ['=', 'igualdad'], ['⩱', 'ligera ventaja negra'], ['∓', 'ventaja negra'], ['−+', 'ventaja decisiva negra']];
 const band = cp => { const a = Math.abs(cp), k = a <= 30 ? 0 : a <= 80 ? 1 : a <= 180 ? 2 : 3; return 3 - (cp > 0 ? k : -k); };
 const THEMES = { fork: 'doble', pin: 'clavada', discoveredAttack: 'descubierta', deflection: 'desviación', attraction: 'atracción', intermezzo: 'jugada intermedia', quietMove: 'jugada tranquila', defensiveMove: 'defensa', sacrifice: 'sacrificio', exposedKing: 'rey expuesto', trappedPiece: 'pieza atrapada', zugzwang: 'zugzwang', rookEndgame: 'finales de torre', pawnEndgame: 'finales de peones', middlegame: 'medio juego', endgame: 'finales' };
@@ -15,9 +17,22 @@ export function initExercises(X) {
   const pickOwn = a => { const f = a.filter(x => !recent.includes(x.id)); const due = f.filter(x => st(x.id) && st(x.id)[1] <= now()).sort((p, q) => weakness(st(q.id)) - weakness(st(p.id)))[0]; if (due) return due; const nw = f.filter(x => !st(x.id)).sort((p, q) => q.priority - p.priority || (q.created_at || '9').localeCompare(p.created_at || '9')); return nw[Math.floor(Math.random() * Math.min(4, nw.length))]; };
   const counts = k => { const a = k === 'tactica' ? list.filter(x => x.kind === k) : own(k); return `${a.filter(x => st(x.id) && st(x.id)[1] <= now()).length} por repasar, ${a.filter(x => !st(x.id)).length} sin hacer`; };
 
-  ex.mode = (k, m) => { M[k] = m; };
+  ex.mode = (k, m) => { M[k] = m; if (m === 'tipo') Q = null; };
   const isBad = x => { const s = st(x.id); return s && s[3] > 0 && s[0] < 3; };
   const failed = k => { const a = list.filter(x => x.kind === k && isBad(x)).sort((p, q) => weakness(st(q.id)) - weakness(st(p.id))), f = a.filter(x => !recent.includes(x.id)); return f[0] || a[0]; };
+  /* ---- entrenar un tipo de error: tus posiciones, con repaso, y cada tres una parecida de Lichess ---- */
+  let Q = null; // {id, items, n, li}
+  ex.byType = async (id, items) => { Q = { id, items, n: 0, li: [] }; const c = X.cfg(), d = new Date(); (c.ent ||= {})[id] = [d.toISOString().slice(0, 10), (c.ent[id]?.[1] || 0) + 1]; X.saveCfg(); M.tactica = 'tipo'; return X.view('tac', 'tac:tipo'); };
+  const fenOf = (g, p) => { const c = new Chess(g.fen || undefined); g.moves.split(' ').slice(0, p).forEach(u => c.move(mv(u))); return c.fen(); };
+  async function byType() {
+    if (!Q) { const gs = X.games.list(), pre = gs.filter(g => g.kind === 'lenta' && g.errors), id = X.types.worst(pre.length > 9 ? pre : gs)[0]; if (!id) return null; Q = { id, items: X.types.items(id, gs), n: 0, li: [] }; }
+    const th = X.types.similar(Q.id); Q.n++;
+    if (th && Q.n % 3 === 0) try { if (!Q.li.length) { const r = await fetch(`https://lichess.org/api/puzzle/batch/${th}?difficulty=harder&nb=6`); if (r.ok) Q.li = (await r.json()).puzzles.map(conv).filter(p => p && !st(p.id)); } if (Q.li.length) return Q.li.shift(); } catch {}
+    const A = Q.items.filter(([, x]) => !x.q).map(([g, x]) => { const id = `g:${g.id}:${x.p}`, e = list.find(z => z.id === id && z.kind === 'tactica'); return { id: e ? id : 'e:' + id.slice(2), g, x, e }; }), f = A.filter(a => !recent.includes(a.id)), w = a => (a.g.kind === 'lenta' ? 3 : 1) * (a.x.g === 4 ? 3 : a.x.g === 2 ? 2 : 1);
+    const due = f.filter(a => st(a.id) && st(a.id)[1] <= now()).sort((a, b) => weakness(st(b.id)) - weakness(st(a.id)))[0], nw = f.filter(a => !st(a.id)).sort((a, b) => w(b) - w(a) || (b.g.played_at || '').localeCompare(a.g.played_at || '')), a = due || nw[Math.floor(Math.random() * Math.min(5, nw.length))] || f.sort((a, b) => (st(a.id)?.[1] || 0) - (st(b.id)?.[1] || 0))[0] || A[0]; if (!a) return null;
+    return a.e || { id: a.id, kind: 'tactica', fen: fenOf(a.g, a.x.p), game_id: a.g.id, source: 'err', data: { sol: [a.x.b], bad: a.x.u, cp: a.x.a, free: true, last: a.x.p ? a.g.moves.split(' ')[a.x.p - 1] : '' } };
+  }
+  const typeBar = () => { const on = M.tactica === 'tipo', B = $('ttb'); B.hidden = !on; if (!on) return; const L = new Map(); for (const g of X.games.list()) for (const x of g.errors || []) { const k = X.types.of(x); if (k !== 'x') L.set(k, (L.get(k) || 0) + 1); } B.replaceChildren(...[...L].sort((a, b) => b[1] - a[1]).map(([k, n]) => el('option', { value: k, textContent: `${X.types.name(k)} (${n})` }))); if (Q) B.value = Q.id; };
   /* Pantallas de Temas y Datos */
   ex.panel = (kind, what) => {
     const B = $('exb'), T = X.cfg().th || {}, pc = (a, b) => a + b ? Math.round(100 * a / (a + b)) + ' %' : '–';
@@ -48,15 +63,16 @@ export function initExercises(X) {
   ex.show = async (kind, id) => {
     const p = P(kind), me = ++tok; board.mount(p + 'b'); board.ask(null); $(p + 'c').textContent = counts(kind); $(p + 'n').replaceChildren(); btn(p, 0, 0, 0); $(p + 'q').textContent = 'Buscando ejercicio…'; $(p + 'q').className = 'q'; $(p + 'x').textContent = ''; if (kind === 'plan') $('pv').hidden = $('po').hidden = true;
     let e = id && list.find(x => x.id === id), src = $(p + 's').value;
-    const bad = !id && M[kind] === 'fallo', tema = kind === 'tactica' && !bad && X.cfg().tema; $(p + 's').hidden = bad || !!tema; if (kind === 'tactica') $('tdif').hidden = bad;
-    if (bad) e = failed(kind);
+    const bad = !id && M[kind] === 'fallo', tipo = !id && kind === 'tactica' && M[kind] === 'tipo', tema = kind === 'tactica' && !bad && !tipo && X.cfg().tema; $(p + 's').hidden = bad || tipo || !!tema; if (kind === 'tactica') { $('tdif').hidden = bad || tipo; $('ttb').hidden = !tipo; }
+    if (bad) e = failed(kind); if (tipo) { e = await byType(); if (me !== tok) return; typeBar(); }
     try {
       if (!e && tema) e = await external();
-      if (!e && !bad && kind === 'tactica') { e = src !== 'li' && pickOwn(own(kind)); if (!e && src !== 'mio') e = pickOwn(list.filter(x => x.kind === kind && x.source === 'lichess' && st(x.id) && st(x.id)[1] <= now())) || await external(); if (src === 'mix' && e?.source !== 'lichess' && Math.random() < .4) { const z = await external().catch(() => null); if (z) e = z; } }
-      if (!e && !bad && kind === 'plan') { e = src !== 'rep' && pickOwn(own(kind)); if (!e || (src === 'mix' && Math.random() < .3)) e = (src !== 'mio' && fromBook()) || e; }
+      if (!e && !bad && !tipo && kind === 'tactica') { e = src !== 'li' && pickOwn(own(kind)); if (!e && src !== 'mio') e = pickOwn(list.filter(x => x.kind === kind && x.source === 'lichess' && st(x.id) && st(x.id)[1] <= now())) || await external(); if (src === 'mix' && e?.source !== 'lichess' && Math.random() < .4) { const z = await external().catch(() => null); if (z) e = z; } }
+      if (!e && !bad && !tipo && kind === 'plan') { e = src !== 'rep' && pickOwn(own(kind)); if (!e || (src === 'mix' && Math.random() < .3)) e = (src !== 'mio' && fromBook()) || e; }
     } catch (x) { if (me === tok) { $(p + 'q').textContent = 'No he podido traer el problema.'; $(p + 'x').textContent = x.message; btn(p, 0, 1, 0); } return; }
     if (me !== tok) return;
     if (!e && bad) { board.set(new Chess().fen(), false, null); $(p + 'q').textContent = 'No tienes ejercicios fallados'; $(p + 'x').textContent = 'Cuando falles alguno, lo repites aquí hasta dominarlo.'; return; }
+    if (!e && tipo) { board.set(new Chess().fen(), false, null); $(p + 'q').textContent = 'No hay errores de este tipo'; $(p + 'x').textContent = 'Salen de tus partidas analizadas.'; return; }
     if (!e) { board.set(new Chess().fen(), false, null); $(p + 'q').textContent = 'No quedan ejercicios aquí por ahora'; $(p + 'x').textContent = kind === 'plan' ? 'Salen al analizar partidas lentas, de lo que cargue Claude y de las líneas del repertorio ya valoradas.' : 'Salen de los errores de tus partidas analizadas. Mientras tanto, elige los de Lichess.'; return; }
     recent = [e.id, ...recent].slice(0, 12); const c = new Chess(e.fen); cur = { e, c, i: 0, t0: now(), ok: true, side: c.turn(), p, me, val: null, bad: '' }; board.set(e.fen, cur.side === 'b', e.data.last); origin(); kind === 'plan' ? askValue() : askMove();
   };
@@ -69,14 +85,18 @@ export function initExercises(X) {
   function askMove() { q(cur.i ? 'Bien. ¿Y ahora?' : who() + '. ¿Qué juegas?'); btn(cur.p, 1, 0, 0); board.ask(tryMove); }
   async function tryMove(f, t) {
     const me = cur.me, sol = cur.e.data.sol, want = sol[cur.i], c = new Chess(cur.c.fen()); let m; try { m = c.move({ from: f, to: t, promotion: want.slice(0, 4) === f + t ? want[4] : 'q' }); } catch { return; }
-    if (want.slice(0, 4) !== f + t && !c.isCheckmate()) { if (cur.ok) { cur.ok = false; cur.bad = f + t; } board.flash(t); q('No es ' + say(m.san) + '. Prueba otra vez.', 'ko'); return; }
+    if (want.slice(0, 4) !== f + t && !c.isCheckmate()) {
+      if (cur.e.data.free && f + t !== cur.e.data.bad?.slice(0, 4)) { // puede haber otra buena: lo decide el motor
+        q('Comprobando ' + say(m.san) + '…'); board.ask(null); let r = null; try { await evaluate([{ k: 0, fen: c.fen(), pv: 1 }], 14, (_, z) => { r = z; }, () => me !== tok); } catch {} if (me !== tok) return; const s = cur.side === 'w' ? 1 : -1;
+        if (r && win(cur.e.data.cp * s) - win(r.cp * s) < 4) { board.play(f + t + (m.promotion || '')); cur.c = c; cur.other = say(m.san); return end(); } board.ask(tryMove);
+      } if (cur.ok) { cur.ok = false; cur.bad = f + t; } board.flash(t); q('No es ' + say(m.san) + '. Prueba otra vez.', 'ko'); return; }
     board.ask(null); board.play(f + t + (m.promotion || '')); cur.c = c; cur.i++;
     if (cur.i >= sol.length || c.isCheckmate()) return end(); await X.wait(450); if (me !== tok) return; cur.c.move(mv(sol[cur.i])); board.play(sol[cur.i]); cur.i++; if (cur.i >= sol.length) return end(); askMove();
   }
   async function reveal() { const me = cur.me; cur.ok = false; board.ask(null); btn(cur.p, 0, 0, 0); if (cur.e.kind === 'plan') return planDone(false, ''); const sol = cur.e.data.sol; while (cur.i < sol.length) { cur.c.move(mv(sol[cur.i])); board.play(sol[cur.i++]); await X.wait(700); if (me !== tok) return; } end(); }
   function end() {
-    const { e, ok } = cur, sans = lineOf(e.fen, e.data.sol); q(ok ? 'Resuelto a la primera' : 'Solución', ok ? 'ok' : ''); const n = [el('p', { textContent: sans })];
-    if (e.data.bad) n.push(el('p', { textContent: `En la partida jugaste ${lineOf(e.fen, [e.data.bad])}.` })); if (e.data.txt) n.push(el('p', { className: 'coach', textContent: e.data.txt }));
+    const { e, ok } = cur, sans = lineOf(e.fen, e.data.sol); q(ok ? 'Resuelto a la primera' : 'Solución', ok ? 'ok' : ''); if (cur.other) $(cur.p + 'n').textContent = ''; const n = [el('p', { textContent: cur.other ? `${cur.other} también vale. El motor prefiere ${sans}.` : sans })];
+    if (e.data.bad) n.push(el('p', { textContent: `En la partida jugaste ${lineOf(e.fen, [e.data.bad])}.` })); if (e.source === 'err') { const id = e.id, gm = X.games.list().find(g => g.id === e.game_id); D.getAnalysis(gm.id).then(a => { const t = a?.notes?.[+id.split(':').at(-1)]; if (t && cur?.e.id === id) $(cur.p + 'n').append(el('p', { className: 'coach', textContent: t })); }).catch(() => {}); } if (e.data.txt) n.push(el('p', { className: 'coach', textContent: e.data.txt }));
     const th = (e.data.th || []).map(x => THEMES[x] || x); if (th.length) n.push(el('p', { className: 'soft', textContent: 'Temas: ' + th.join(', ') + (e.data.r ? `. Dificultad ${e.data.r}.` : '.') })); $(cur.p + 'n').replaceChildren(...n); finish(ok ? 1 : 0);
     if (e.source === 'lichess') { const T = X.cfg().th ||= {}; for (const k of e.data.th) { T[k] ||= [0, 0]; T[k][ok ? 0 : 1]++; } X.saveCfg(); if (!ok && !list.some(x => x.id === e.id)) { list.push(e); D.saveExercises([{ id: e.id, kind: e.kind, fen: e.fen, data: e.data, source: 'lichess', priority: 0 }]).catch(() => {}); } }
   }
@@ -102,7 +122,7 @@ export function initExercises(X) {
   }
   function finish(score, pass = score >= .6) {
     const { e, p } = cur, id = 'x:' + e.id; X.stats[id] = grade(X.stats[id], pass, now(), cur.bad.slice(0, 5)); X.dirty(id); X.flush(); D.saveAttempt({ exercise: e.id, kind: e.kind, score, ms: Math.min(36e5, now() - cur.t0), answer: { valoracion: cur.val, error: cur.bad || null } }).catch(() => {});
-    btn(p, 0, 1, 1); $(p + 'game').hidden = !e.game_id || !X.games.list().some(g => g.id === e.game_id); $(p + 'flag').hidden = e.source === 'rep' || e.source === 'lichess'; $(p + 'c').textContent = counts(e.kind);
+    btn(p, 0, 1, 1); $(p + 'game').hidden = !e.game_id || !X.games.list().some(g => g.id === e.game_id); $(p + 'flag').hidden = e.source === 'rep' || e.source === 'err' || e.source === 'lichess'; $(p + 'c').textContent = counts(e.kind);
   }
   const lineOf = (fen, us) => { const c = new Chess(fen), o = []; try { for (const u of us) o.push(c.move({ ...mv(u), promotion: u[4] || 'q' }).san); } catch {} return seq(o, plyOf(fen)); };
   for (const [p, k] of [['t', 'tactica'], ['p', 'plan']]) {
@@ -111,6 +131,7 @@ export function initExercises(X) {
     $(p + 'game').onclick = () => X.games.open(cur.e.game_id, +cur.e.id.match(/:(\d+)r?$/)?.[1] || 0);
     $(p + 'flag').onclick = async () => { const id = cur.e.id; try { await D.flagExercise(id); list = list.filter(x => x.id !== id); $(p + 'x').textContent = 'Marcado como dudoso. No volverá a salir.'; $(p + 'flag').hidden = true; } catch { $(p + 'x').textContent = 'No se ha podido marcar.'; } };
   }
+  $('ttb').onchange = e => ex.byType(e.target.value, X.types.items(e.target.value, X.games.list()));
   $('tdif').onchange = e => { X.cfg().pdif = e.target.value; queue = []; X.saveCfg(); }; ex.stop = () => { tok++; }; ex.ready = () => { $('tdif').value = X.cfg().pdif || 'hardest'; };
   return ex;
 }
