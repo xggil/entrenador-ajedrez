@@ -1,14 +1,14 @@
 // Repertorio: aperturas, capítulos y líneas. Todo se guarda en la app; Lichess solo para importar a mano.
-import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=21';
-import { Chess } from './chess.js?v=21';
-import * as I from './importa.js?v=21';
-import { evaluate } from './engine.js?v=21';
-import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=21';
+import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=22';
+import { Chess } from './chess.js?v=22';
+import * as I from './importa.js?v=22';
+import { evaluate } from './engine.js?v=22';
+import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=22';
 const DEPTH = 18, HOLE_PLY = 24, YEAR = /^\s*(19|20)\d\d\s*$/;
 
 export function initBook(X) {
   const { $, D, L } = X, bk = {}; let halt = null; const openS = new Set(), openC = new Set();
-  const T = s => X.title(s), cfg = () => X.cfg(), pl = (n, a, b) => `${n.toLocaleString('es')} ${n === 1 ? a : b}`;
+  const T = s => X.title(s), cfg = () => X.cfg(), pl = (n, a, b) => `${n.toLocaleString('es', { useGrouping: 'always' })} ${n === 1 ? a : b}`;
   const val = (cp, side) => { const e = el('span', { className: 'val', textContent: evalText(cp), title: evalWord(cp) }), x = cp == null ? 0 : side === 'w' ? cp : -cp; if (x >= 30) e.classList.add('g'); if (x <= -60) e.classList.add('b'); return e; };
   const cache = new WeakMap(); const info = ch => { const root = X.treeOf(ch), side = X.sideOf(ch), k = side + ch.mt.length + (ch.crit ? 1 : 0); let c = cache.get(root); if (!c || c.k !== k) { const ends = lineEnds(root, side); c = { k, ends, cr: ends.filter(n => isCrit(ch, n)).length }; cache.set(root, c); } return { root, side, ...c }; };
   bk.sort = () => { const o = cfg().ord || {}; X.studies().sort((a, b) => (o[a.id] ?? 1e6) - (o[b.id] ?? 1e6) || T(a).localeCompare(T(b))); };

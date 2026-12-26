@@ -1,8 +1,8 @@
 // El error, centro de la app: tipos propios, cambios a mano, reclasificación, evolución y entrenamiento.
-import { TIPOS, FAM, VER, classify, COND, facts, fitsCond, hasCond } from './tipos.js?v=21';
-import { positions } from './analiza.js?v=21';
-import { newId } from './core.js?v=21';
-import { el, sheet, form, menu, confirmar, toast } from './ui.js?v=21';
+import { TIPOS, FAM, VER, classify, COND, facts, fitsCond, hasCond } from './tipos.js?v=22';
+import { positions } from './analiza.js?v=22';
+import { newId } from './core.js?v=22';
+import { el, sheet, form, menu, confirmar, toast } from './ui.js?v=22';
 
 /* Deja respirar a la pantalla sin que el navegador lo frene en pestañas tapadas */
 const mc = new MessageChannel(), qs = []; mc.port1.onmessage = () => qs.shift()?.(); const breathe = () => new Promise(r => { qs.push(r); mc.port2.postMessage(0); });
@@ -32,7 +32,7 @@ export function initTypes(X) {
   /* Ficha de un tipo: nombre, grupo, descripción y condiciones para que la app lo reconozca sola */
   async function card(t) {
     const nm = el('input', { type: 'text', value: t?.n || '', placeholder: 'Cambiar damas sin necesidad' }), gr = el('select', {}, ...Object.entries(FAM).filter(([k]) => k !== 'X').map(([v, n]) => el('option', { value: v, textContent: n }))), ds = el('textarea', { rows: 2, value: t?.d || '', placeholder: 'Cómo se reconoce' }), err = el('p', { className: 'err' }), cond = JSON.parse(JSON.stringify(t?.c || {})), cnt = el('p', { className: 'soft', ariaLive: 'polite' }); gr.value = t?.f || 'M'; if (!gr.value) gr.value = 'M';
-    let tk = 0; const count = async () => { const me = ++tk; if (!hasCond(cond)) { cnt.textContent = 'Sin condiciones, la app no sabe reconocerlo: lo pones tú a mano o se lo pides a Claude en el chat.'; return; } cnt.textContent = 'Contando…'; const n = await T.matches(cond, () => me !== tk); if (me === tk) cnt.textContent = `${n.toLocaleString('es')} ${n === 1 ? 'error cumple' : 'errores cumplen'} estas condiciones.`; };
+    let tk = 0; const count = async () => { const me = ++tk; if (!hasCond(cond)) { cnt.textContent = 'Sin condiciones, la app no sabe reconocerlo: lo pones tú a mano o se lo pides a Claude en el chat.'; return; } cnt.textContent = 'Contando…'; const n = await T.matches(cond, () => me !== tk); if (me === tk) cnt.textContent = `${n.toLocaleString('es', { useGrouping: 'always' })} ${n === 1 ? 'error cumple' : 'errores cumplen'} estas condiciones.`; };
     const chip = (k, v, n) => { const b = el('button', { type: 'button', textContent: n, onclick: () => { const L = cond[k] ||= []; const i = L.indexOf(v); i < 0 ? L.push(v) : L.splice(i, 1); if (!L.length) delete cond[k]; b.setAttribute('aria-pressed', i < 0); count(); } }); b.setAttribute('aria-pressed', !!cond[k]?.includes(v)); return b; };
     const de = el('details', { className: 'cde' }, el('summary', {}, el('span', { textContent: 'Solo si las reglas lo ponen en…' })), el('div', { className: 'tys' }, ...T.list().filter(z => !z.own && z.id !== t?.id).map(z => chip('de', z.id, z.n)))); de.open = !!cond.de;
     const box = !t || t.own ? [el('h3', { textContent: 'Condiciones' }), cnt, ...Object.entries(COND).map(([k, [n, L]]) => el('div', { className: 'cnd' }, el('span', { className: 'soft', textContent: n }), el('div', { className: 'tys' }, ...L.map(([v, x]) => chip(k, v, x))))), de] : [];
@@ -63,13 +63,13 @@ export function initTypes(X) {
   /* sel: tipos que se reclasifican (Set), una función, o nada para todos */
   T.redo = async (games, sel, label = 'todos') => {
     const only = typeof sel === 'function' ? sel : sel ? (g, x) => sel.has(T.of(x)) : () => true; const n = await T.classify(games, only, tell('Reclasificando')).catch(e => { console.error(e); return null; }); $('iw').textContent = ''; if (!n) return toast('No se ha podido reclasificar.');
-    const r = await report(n, 'Reclasificados', n.man ? `${n.man.toLocaleString('es')} puestos a mano o revisados por Claude no se tocan.` : ''); if (r === 'u') await T.undo(); if (r === 'c') await askClaude(label, games.length); X.reports.show();
+    const r = await report(n, 'Reclasificados', n.man ? `${n.man.toLocaleString('es', { useGrouping: 'always' })} puestos a mano o revisados por Claude no se tocan.` : ''); if (r === 'u') await T.undo(); if (r === 'c') await askClaude(label, games.length); X.reports.show();
   };
-  const report = (n, title, extra) => { const mv = [...n.mv].sort((a, b) => b[1] - a[1]).slice(0, 8); return sheet(title, [el('p', { textContent: `${n.all.toLocaleString('es')} errores revisados, ${n.ch.toLocaleString('es')} cambian de tipo. ${extra}` }), ...mv.map(([k, c]) => { const [a, b] = k.split('>'); return el('p', { className: 'soft', textContent: `${T.name(a)} → ${T.name(b)}: ${c}` }); })], [...(n.all && title !== 'Tipo eliminado' ? [['Pedir a Claude', 'c']] : []), ...(n.ch || title === 'Tipo eliminado' ? [['Deshacer', 'u']] : []), ['Vale', true, 'main']]); };
+  const report = (n, title, extra) => { const mv = [...n.mv].sort((a, b) => b[1] - a[1]).slice(0, 8); return sheet(title, [el('p', { textContent: `${n.all.toLocaleString('es', { useGrouping: 'always' })} errores revisados, ${n.ch.toLocaleString('es', { useGrouping: 'always' })} cambian de tipo. ${extra}` }), ...mv.map(([k, c]) => { const [a, b] = k.split('>'); return el('p', { className: 'soft', textContent: `${T.name(a)} → ${T.name(b)}: ${c}` }); })], [...(n.all && title !== 'Tipo eliminado' ? [['Pedir a Claude', 'c']] : []), ...(n.ch || title === 'Tipo eliminado' ? [['Deshacer', 'u']] : []), ['Vale', true, 'main']]); };
   async function askClaude(label, k) { const r = await form('Pedir a Claude', [{ k: 't', t: 'Qué quieres que revise', type: 'area', v: `Reclasifica ${label}.` }], 'Dejar pedido', 'La app no puede llamar a Claude con tu plan. La petición queda guardada y Claude la hace cuando se lo pidas en el chat del proyecto Ajedrez.'); if (!r) return; (X.cfg().pide ||= []).push({ at: new Date().toISOString(), t: r.t, n: k }); X.saveCfg(); toast('Pedido guardado'); }
   T.remove = async id => {
     const its = X.games.list().flatMap(g => (g.errors || []).filter(x => T.of(x) === id).map(x => [g, x])), man = its.filter(([, x]) => x.by === 'j' || x.by === 'c').length, nm = T.name(id);
-    if (!await confirmar('Eliminar tipo', its.length ? `«${nm}» tiene ${its.length.toLocaleString('es')} ${its.length === 1 ? 'error' : 'errores'}${man ? `, ${man.toLocaleString('es')} puestos a mano o por Claude` : ''}. Se reparten entre los tipos que quedan, y los que la app no sepa van a «Sin causa clara».` : `«${nm}» no tiene errores.`, 'Eliminar')) return;
+    if (!await confirmar('Eliminar tipo', its.length ? `«${nm}» tiene ${its.length.toLocaleString('es', { useGrouping: 'always' })} ${its.length === 1 ? 'error' : 'errores'}${man ? `, ${man.toLocaleString('es', { useGrouping: 'always' })} puestos a mano o por Claude` : ''}. Se reparten entre los tipos que quedan, y los que la app no sepa van a «Sin causa clara».` : `«${nm}» no tiene errores.`, 'Eliminar')) return;
     const S = new Set(its.map(x => x[1])); C().del.push(id); X.saveCfg(); T.rules(); if (!its.length) { undo = { L: [], del: id }; toast('Tipo eliminado'); return X.reports.show(); }
     const n = await T.classify([...new Set(its.map(x => x[0]))], (g, x) => S.has(x), tell('Repartiendo sus errores'), id).catch(e => { console.error(e); return null; }); $('iw').textContent = ''; if (!n) return toast('No se han podido repartir todos. Pulsa Reclasificar.'); undo = { L: undo?.L || [], del: id }; const r = await report(n, 'Tipo eliminado', ''); if (r === 'u') await T.undo(); X.reports.show();
   };
@@ -79,9 +79,11 @@ export function initTypes(X) {
   T.pending = () => X.cfg().pide || [];
 
   /* ---- evolución: últimas 25 presenciales y 50 online frente a todas las anteriores de su clase ---- */
-  T.trend = (hit, games) => {
-    let act = 0, exp = 0, na = 0, nb = 0, b0 = 0; const t = []; for (const [k, N] of [['lenta', 25], ['online', 50]]) { const L = games.filter(g => g.kind === k && g.errors && g.summary && g.played_at).sort((a, b) => b.played_at.localeCompare(a.played_at)), A = L.slice(0, N), B = L.slice(N); if (A.length < N || B.length < 25) continue; const c = a => a.reduce((s, g) => s + g.errors.reduce((z, x) => z + (hit(x, g) ? 1 : 0), 0), 0), a = c(A), b = c(B); act += a; exp += b / B.length * N; na += N; nb += B.length; b0 += b; t.push(`${(a / N).toFixed(2).replace('.', ',')} en las últimas ${N} ${k === 'lenta' ? 'presenciales' : 'online'}, ${(b / B.length).toFixed(2).replace('.', ',')} en las ${B.length} anteriores`); }
-    if (!na) return null; const d = act - exp, flat = Math.abs(d) < exp * .15 || Math.abs(d) <= Math.sqrt(Math.max(exp, 4)); return { k: flat ? 'eq' : d < 0 ? 'dn' : 'up', t: t.join('. ') + '.' };
+  /* L: cuántas de las últimas por clase; min: cuántas anteriores hacen falta. last: media por partida en esas últimas */
+  const SORTED = new WeakMap(), byDate = games => { let o = SORTED.get(games); if (!o) { o = {}; for (const k of ['lenta', 'online']) o[k] = games.filter(g => g.kind === k && g.errors && g.summary && g.played_at).sort((a, b) => b.played_at.localeCompare(a.played_at)); SORTED.set(games, o); } return o; };
+  T.trend = (hit, games, L = { lenta: 25, online: 50 }, min = 25) => {
+    let act = 0, exp = 0, na = 0, la = 0, ln = 0; const t = [], S = byDate(games); for (const k of ['lenta', 'online']) { const N = L[k], A = S[k].slice(0, N), B = S[k].slice(N); if (A.length < N) continue; const c = a => a.reduce((s, g) => s + g.errors.reduce((z, x) => z + (hit(x, g) ? 1 : 0), 0), 0), a = c(A); la += a; ln += N; if (B.length < min) continue; const b = c(B); act += a; exp += b / B.length * N; na += N; t.push(`${(a / N).toFixed(2).replace('.', ',')} en las últimas ${N} ${k === 'lenta' ? 'presenciales' : 'online'}, ${(b / B.length).toFixed(2).replace('.', ',')} en las ${B.length} anteriores`); }
+    const last = ln ? la / ln : null; if (!na) return { last }; const d = act - exp, flat = Math.abs(d) < exp * .15 || Math.abs(d) <= Math.sqrt(Math.max(exp, 4)); return { last, k: flat ? 'eq' : d < 0 ? 'dn' : 'up', t: t.join('. ') + '.' };
   };
 
   /* ---- entrenamiento ---- */

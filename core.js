@@ -1,5 +1,5 @@
 // Núcleo compartido: convierte PGN de Lichess a un formato compacto, monta el árbol y saca las preguntas.
-import { Chess } from './chess.js?v=21';
+import { Chess } from './chess.js?v=22';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BAD = new Set([2, 4, 6]); // ?, ??, ?!
@@ -210,6 +210,8 @@ export function mergeTree(A, B) {
 }
 /* ---------- PGN de salida y de entrada ---------- */
 export const NAG = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!' };
+/* Valoración de la posición, con sus códigos estándar de PGN */
+export const EVS = { 10: '=', 13: '∞', 14: '⩲', 15: '⩱', 16: '±', 17: '∓', 18: '+−', 19: '−+' };
 export function toPgn(root, fen, tags = {}) {
   const c = new Chess(fen || START), p0 = plyOf(fen), o = [], tail = n => { for (const x of n.n || []) if (x < 200) o.push('$' + x); const L = (n.s || []).filter(x => x.length === 3), A = (n.s || []).filter(x => x.length === 5), t = [L.length && `[%csl ${L.join(',')}]`, A.length && `[%cal ${A.join(',')}]`, (n.c || '').replace(/[{}]/g, '')].filter(Boolean).join(' '); if (t) o.push('{ ' + t + ' }'); return !!t; };
   const put = (n, f) => { const p = p0 + n.ply - 1, s = c.move(mv(n.u)).san; if (p % 2 === 0) o.push((p >> 1) + 1 + '. ' + s); else o.push((f ? (p >> 1) + 1 + '... ' : '') + s); return tail(n); };

@@ -1,71 +1,62 @@
-// Progreso: precisión y errores en el tiempo, con el mismo eje, cruceta, detalle y ampliación.
-import { el } from './ui.js?v=21';
+// Gráficas en el tiempo: varios paneles con el mismo eje, detalle al pasar, desplazamiento y ampliación.
+import { el } from './ui.js?v=22';
 const NS = 'http://www.w3.org/2000/svg', sv = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); for (const x in a) if (a[x] != null) e.setAttribute(x, a[x]); e.append(...k); return e; };
-const PER = { m: 'Mes', q: 'Trimestre', y: 'Año' }, STEP = { m: 1, q: 3, y: 12 };
-const MS = i => new Date(2000, i, 15).toLocaleDateString('es', { month: 'short' }).replace('.', ''), ML = i => new Date(2000, i, 15).toLocaleDateString('es', { month: 'long' }), cap = t => t[0].toUpperCase() + t.slice(1);
-export function progress({ X, gs, F, SEV, acc, flat, dec, pl, see, tname, redo }) {
-  const D2 = gs.filter(g => g.played_at), cfg = X.cfg(); if (!D2.length) return [el('p', { textContent: 'Ninguna partida con fecha.' })];
-  const mon = g => +g.played_at.slice(0, 4) * 12 + +g.played_at.slice(5, 7) - 1, ms = D2.map(mon), a0 = Math.min(...ms), a1 = Math.max(...ms), per = cfg.per || (a1 - a0 < 15 ? 'm' : a1 - a0 < 60 ? 'q' : 'y'), st = STEP[per], id = m => Math.floor(m / st);
-  /* Etiqueta: mes y año, también en trimestre (su último mes) */
-  const lab = k => { const m = k * st + st - 1; return per === 'y' ? String(k) : `${MS(m % 12)}-${String(Math.floor(m / 12)).slice(2)}`; };
-  const long = k => { const a = k * st, y = Math.floor(a / 12); return per === 'y' ? `Año ${y}` : per === 'm' ? `${cap(ML(a % 12))} de ${y}` : `${cap(ML(a % 12))} a ${ML((a + 2) % 12)} de ${y}`; };
-  const by = new Map(); for (const g of D2) { const k = id(mon(g)); by.has(k) ? by.get(k).push(g) : by.set(k, [g]); }
-  let ks = [...by.keys()].sort((a, b) => a - b), Z = progress.zoom; if (Z && (Z.per !== per || !ks.some(k => k >= Z.a && k <= Z.b))) Z = progress.zoom = null; if (Z) ks = ks.filter(k => k >= Z.a && k <= Z.b);
-  /* Huecos: hasta dos periodos vacíos se ven; más, se comprimen con una marca */
-  const slots = []; ks.forEach((k, i) => { const gap = i ? k - ks[i - 1] - 1 : 0; if (gap > 2) slots.push({ brk: gap }); else for (let z = 1; z <= gap; z++) slots.push({ k: ks[i - 1] + z, gs: [] }); slots.push({ k, gs: by.get(k) }); });
-  const SER = [['all', 'Blancas y negras', () => true], ['w', 'Blancas', g => g.color === 'w'], ['b', 'Negras', g => g.color === 'b']].filter(s => !F.c || s[0] === F.c), off = progress.off ||= new Set();
-  const cnt = L => SEV.map(([q]) => L.filter(([, x]) => x.g === q).length), sum = e => e.reduce((a, b) => a + b, 0);
-  for (const s of slots) if (!s.brk) s.v = SER.map(([, , f]) => { const q = s.gs.filter(f), it = flat(q); return { n: q.length, acc: acc(q), it, e: cnt(it).map(c => q.length ? c / q.length : 0) }; });
-  const real = slots.filter(s => !s.brk && s.gs.length), hover = matchMedia('(hover:hover)').matches;
-  const box = el('div', { className: 'pg' }), wrap = el('div', { className: 'pgw' }), tip = el('div', { className: 'pgt', hidden: true }), axis = el('div', { className: 'pga' }), scr = el('div', { className: 'pgx' });
-  const seg = el('div', { className: 'seg pgs', role: 'group', ariaLabel: 'Agrupar por' }, ...Object.entries(PER).map(([k, t]) => { const b = el('button', { textContent: t, onclick: () => { cfg.per = k; progress.zoom = null; X.saveCfg(); redo(); } }); b.setAttribute('aria-pressed', k === per); return b; }));
-  const zb = el('button', { className: 'fc', textContent: 'Ver todo', hidden: !Z, onclick: () => { progress.zoom = null; redo(); } });
-  const legA = el('div', { className: 'lgd2' }, ...SER.map(([k, t]) => { const b = el('button', { className: 'lgb', onclick: () => { off.has(k) ? off.delete(k) : off.add(k); if (SER.every(s => off.has(s[0]))) off.delete(k); paint(); } }, el('i', { className: 'ln' + k }), t); b.dataset.k = k; return b; }));
-  const legE = el('div', { className: 'lgd2' }, ...SEV.filter(s => F.g.has(s[0])).map(([, t, c]) => el('span', {}, el('i', { className: c }), cap(t))));
-  const HA = 210, HE = 170, PT = 34, GAP = 34, XH = 28; let last = '';
+const loc = (i, m) => new Date(2000, i, 15).toLocaleDateString('es', { month: m }).replace('.', ''), cap = t => t[0].toUpperCase() + t.slice(1);
+/* Periodos: d día, w semana, m mes, q trimestre, y año. Cada uno se numera seguido, para que los huecos se vean */
+const DAY = 864e5, dayNo = d => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / DAY), un = n => new Date(n * DAY), dm = d => `${d.getUTCDate()} ${loc(d.getUTCMonth(), 'short')}`;
+export const PER = {
+  d: { t: 'Día', id: d => dayNo(d), lab: k => dm(un(k)), long: k => cap(un(k).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })) },
+  w: { t: 'Semana', id: d => Math.floor((dayNo(d) + 3) / 7), lab: k => dm(un(k * 7 - 3)), long: k => `Semana del ${dm(un(k * 7 - 3))} al ${dm(un(k * 7 + 3))} de ${un(k * 7 + 3).getUTCFullYear()}` },
+  m: { t: 'Mes', id: d => d.getFullYear() * 12 + d.getMonth(), lab: k => `${loc(k % 12, 'short')}-${String(Math.floor(k / 12)).slice(2)}`, long: k => `${cap(loc(k % 12, 'long'))} de ${Math.floor(k / 12)}` },
+  q: { t: 'Trimestre', id: d => d.getFullYear() * 4 + Math.floor(d.getMonth() / 3), lab: k => `${loc(k % 4 * 3 + 2, 'short')}-${String(Math.floor(k / 4)).slice(2)}`, long: k => `${cap(loc(k % 4 * 3, 'long'))} a ${loc(k % 4 * 3 + 2, 'long')} de ${Math.floor(k / 4)}` },
+  y: { t: 'Año', id: d => d.getFullYear(), lab: k => String(k), long: k => `Año ${k}` },
+};
+/* items: [{at: Date, …}] -> periodos seguidos, también los vacíos */
+export function slotsOf(items, per, to) { const P = PER[per], M = new Map(); for (const x of items) { const k = P.id(x.at); M.has(k) ? M.get(k).push(x) : M.set(k, [x]); } if (!M.size) return []; const a = Math.min(...M.keys()), b = Math.max(...M.keys(), to ? P.id(to) : -1e9), o = []; for (let k = a; k <= b; k++) o.push({ k, lab: P.lab(k), long: P.long(k), items: M.get(k) || [] }); return o; }
+export const legend = L => el('span', { className: 'lgd2' }, ...L.map(([c, t]) => el('span', {}, el('i', { className: c }), t)));
+const hover = matchMedia('(hover:hover)').matches;
+/* panels: [{t, sub, h, line: s => valor, pct}|{t, sub, h, bars: s => [[valor, clase]…], fmt}] · tip(s) -> nodos · click(s) · V: {fit, a, b} vista */
+export function timeChart({ slots, panels, tip: tipOf, click, V, minW = 46, redo, more }) {
+  if (V.a != null && slots.some(s => s.k >= V.a && s.k <= V.b)) slots = slots.filter(s => s.k >= V.a && s.k <= V.b); else V.a = V.b = null;
+  const box = el('div', { className: 'pg' }), wrap = el('div', { className: 'pgw' }), tip = el('div', { className: 'pgt', hidden: true }), axis = el('div', { className: 'pga' }), scr = el('div', { className: 'pgx' }); let last = -1;
   const nice = (lo, hi) => { const r = Math.max(hi - lo, 4), s = [1, 2, 5, 10, 20].find(z => r / z <= 5) || 25; return { a: Math.max(0, Math.floor(lo / s) * s), b: Math.min(100, Math.ceil(hi / s) * s), s }; };
   function paint() {
-    legA.querySelectorAll('button').forEach(b => b.setAttribute('data-off', off.has(b.dataset.k)));
-    const cw = box.clientWidth || 900, phone = cw < 640, AX = 44, avail = cw - AX, sw = Math.min(slots.length < 7 ? 220 : 120, Math.max(phone ? 38 : 26, avail / slots.length)), W = Math.max(avail, sw * slots.length), x = i => sw * i + sw / 2;
-    const vis = SER.map((s, j) => j).filter(j => !off.has(SER[j][0])), av = real.flatMap(s => vis.map(j => s.v[j].acc)).filter(v => v != null), sc = nice(Math.min(...(av.length ? av : [80])), Math.max(...(av.length ? av : [100]))), yA = v => PT + (1 - (v - sc.a) / (sc.b - sc.a || 1)) * (HA - PT);
-    const panels = SER.map((s, j) => ({ j, y0: HA + XH + GAP + (HE + XH + GAP) * j })), mx = Math.max(...real.flatMap(s => s.v.map(v => sum(v.e))), .1), es = [.05, .1, .25, .5, 1, 2, 5, 10].find(z => mx / z <= 4) || 20, top = Math.ceil(mx / es - .0001) * es, yE = (p, v) => p.y0 + PT + (1 - v / top) * (HE - PT), H = panels.at(-1).y0 + HE + XH;
-    const svg = sv('svg', { width: W, height: H, class: 'pgv', role: 'img', 'aria-label': 'Evolución de la precisión y de los errores por partida' }), ax = sv('svg', { width: AX, height: H }), heads = sv('svg', { width: cw, height: H, class: 'pgh' });
-    const every = Math.ceil((per === 'y' ? 36 : 50) / sw), grid = (y, t) => { svg.append(sv('line', { x1: 0, x2: W, y1: y, y2: y, class: 'gd' })); ax.append(sv('text', { x: AX - 8, y: y + 4, class: 'at', 'text-anchor': 'end' }, t)); };
-    const xax = y => { svg.append(sv('line', { x1: 0, x2: W, y1: y, y2: y, class: 'bl' })); const from = (slots.length - 1) % every; slots.forEach((s, i) => { if (s.brk) return svg.append(sv('text', { x: x(i), y: y + 5, class: 'at', 'text-anchor': 'middle' }, '//')); if (i % every === from) svg.append(sv('text', { x: x(i), y: y + 18, class: 'at', 'text-anchor': 'middle' }, lab(s.k))); }); };
-    const head = (y, t, d) => heads.append(sv('text', { x: 0, y: y + 14, class: 'ph' }, t, sv('tspan', { class: 'pd2', dx: 8 }, d)));
-    slots.forEach((s, i) => { if (s.brk) svg.append(sv('rect', { x: x(i) - sw / 2, y: PT - 10, width: sw, height: H - PT - XH + 10, class: 'brk' }, sv('title', {}, `${s.brk} ${per === 'm' ? 'meses' : per === 'q' ? 'trimestres' : 'años'} sin partidas`))); });
-    /* precisión */
-    head(0, 'Precisión', phone ? '' : `media de cada ${PER[per].toLowerCase()}`); for (let v = sc.a; v <= sc.b + .01; v += sc.s) grid(yA(v), v + ' %'); xax(HA);
-    for (const j of vis.slice().reverse()) {
-      const k = SER[j][0], one = vis.length === 1, tot = one ? acc(real.flatMap(s => s.gs).filter(SER[j][2])) : null; if (tot != null) svg.append(sv('line', { x1: 0, x2: W, y1: yA(tot), y2: yA(tot), class: 'mean' }), sv('text', { x: W - 4, y: yA(tot) - 5, class: 'at', 'text-anchor': 'end' }, `media ${Math.round(tot)} %`));
-      let run = []; const flush = () => { if (run.length > 1) svg.append(sv('path', { d: 'M' + run.map(p => p.join(',')).join('L'), class: 'pl l' + k, pathLength: 1 })); run = []; };
-      slots.forEach((s, i) => { const v = s.v?.[j]; if (s.brk || v?.acc == null) return flush(); run.push([x(i).toFixed(1), yA(v.acc).toFixed(1)]); }); flush();
-      slots.forEach((s, i) => { const v = s.v?.[j]; if (v?.acc == null) return; svg.append(sv('circle', { cx: x(i), cy: yA(v.acc), r: v.n < 5 ? 3 : 4.5, class: 'pt l' + k + (v.n < 5 ? ' few' : '') })); if (one && sw >= 34) svg.append(sv('text', { x: x(i), y: yA(v.acc) - 10, class: 'vt', 'text-anchor': 'middle' }, Math.round(v.acc))); });
+    const cw = box.clientWidth || 900, AX = 46, avail = cw - AX, natural = avail / slots.length, sw = Math.min(slots.length < 7 ? 320 : 170, V.fit || V.a != null ? natural : Math.max(minW, natural)), W = Math.max(avail, sw * slots.length), x = i => sw * i + sw / 2, PT = 36, XH = 26, GAP = 22; let y0 = 0; const Q = panels.map(p => { const o = { ...p, y0 }; y0 += p.h + XH + GAP; return o; }), H = y0 - GAP;
+    const svg = sv('svg', { width: W, height: H, class: 'pgv', role: 'img', 'aria-label': panels.map(p => p.t).join(', ') }), ax = sv('svg', { width: AX, height: H }), band = sv('rect', { y: 0, height: H, width: sw, class: 'band', x: -999 }), sel = sv('rect', { y: 0, height: H, class: 'zsel', x: -999, width: 0 }), every = Math.max(1, Math.ceil((slots[0]?.lab.length > 4 ? 52 : 40) / sw)), from = (slots.length - 1) % every, big = sw >= 30; svg.append(band); const heads = [];
+    for (const p of Q) {
+      const base = p.y0 + p.h, grid = (y, t) => { svg.append(sv('line', { x1: 0, x2: W, y1: y, y2: y, class: 'gd' })); ax.append(sv('text', { x: AX - 8, y: y + 4, class: 'at', 'text-anchor': 'end' }, t)); };
+      const hd = el('div', { className: 'phd', style: `top:${p.y0}px` }, el('b', { textContent: p.t }), p.sub && cw > 640 ? el('span', { className: 'soft', textContent: p.sub }) : '', p.leg ? legend(p.leg) : ''); heads.push(hd);
+      if (p.line) {
+        const v = slots.map(p.line), av = v.filter(z => z != null), sc = p.full ? { a: 0, b: 100, s: 25 } : nice(Math.min(...(av.length ? av : [80])), Math.max(...(av.length ? av : [100]))), Y = z => p.y0 + PT + (1 - (z - sc.a) / (sc.b - sc.a || 1)) * (p.h - PT); for (let z = sc.a; z <= sc.b + .01; z += sc.s) grid(Y(z), z + ' %');
+        let run = []; const flush = () => { if (run.length > 1) svg.append(sv('path', { d: 'M' + run.join('L'), class: 'pl lall', pathLength: 1 })); run = []; }; v.forEach((z, i) => { if (z == null) return flush(); run.push(x(i).toFixed(1) + ',' + Y(z).toFixed(1)); }); flush();
+        v.forEach((z, i) => { if (z == null) return; svg.append(sv('circle', { cx: x(i), cy: Y(z), r: Math.min(4.5, Math.max(1.6, sw / 4)), class: 'pt lall' })); if (big) svg.append(sv('text', { x: x(i), y: Y(z) - 10, class: 'vt', 'text-anchor': 'middle' }, Math.round(z))); });
+      } else {
+        const v = slots.map(p.bars), tot = v.map(L => L.reduce((a, b) => a + b[0], 0)), mx = Math.max(...tot, p.min || .1), st = [.05, .1, .25, .5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(z => mx / z <= 4) || 2000, step = p.int ? Math.max(1, st) : st, top = Math.ceil(mx / step - .0001) * step, Y = z => p.y0 + PT + (1 - z / top) * (p.h - PT), bw = Math.min(54, Math.max(1.5, sw * .7)); for (let z = 0; z <= top + .001; z += step) grid(Y(z), z.toLocaleString('es', { useGrouping: 'always' }));
+        v.forEach((L, i) => { if (!tot[i]) return; let b = 0; const g = sv('g', { class: 'bar' }); g.style.transformOrigin = `0 ${base}px`; g.style.animationDelay = Math.min(300, i * 8) + 'ms'; for (const [z, c] of L) { if (!z) continue; const y1 = Y(b), y2 = Y(b + z); g.append(sv('rect', { x: x(i) - bw / 2, y: y2, width: bw, height: Math.max(1, y1 - y2 - (sw > 8 ? 1 : 0)), rx: sw > 14 ? 1.5 : 0, class: 's' + c })); b += z; } svg.append(g); if (big) svg.append(sv('text', { x: x(i), y: Y(b) - 6, class: 'vt', 'text-anchor': 'middle' }, p.fmt(b))); });
+      }
+      svg.append(sv('line', { x1: 0, x2: W, y1: base, y2: base, class: 'bl' })); slots.forEach((s, i) => { if (i % every === from) svg.append(sv('text', { x: Math.max(16, Math.min(W - 16, x(i))), y: base + 17, class: 'at', 'text-anchor': 'middle' }, s.lab)); });
     }
-    /* errores por partida, apilados: dudosas abajo, muy malas arriba */
-    for (const p of panels) {
-      head(p.y0, 'Errores, ' + SER[p.j][1].toLowerCase(), phone ? '' : `por partida${F.t ? `, solo «${tname()}»` : ''}`); for (let v = 0; v <= top + .001; v += es) grid(yE(p, v), v.toLocaleString('es')); xax(p.y0 + HE);
-      const bw = Math.min(56, Math.max(10, sw * .68)); slots.forEach((s, i) => { const v = s.v?.[p.j]; if (!v?.n) return; let b = 0; const g = sv('g', { class: 'bar' }); g.style.transformOrigin = `0 ${p.y0 + HE}px`; g.style.animationDelay = Math.min(300, i * 12) + 'ms'; v.e.forEach((e, q) => { if (!e) return; const y1 = yE(p, b), y2 = yE(p, b + e); g.append(sv('rect', { x: x(i) - bw / 2, y: y2, width: bw, height: Math.max(1, y1 - y2 - 1), rx: 1.5, class: 's' + SEV[q][2] })); b += e; }); svg.append(g); if (sw >= 34) svg.append(sv('text', { x: x(i), y: yE(p, b) - 6, class: 'vt', 'text-anchor': 'middle' }, dec(b))); });
-    }
-    const band = sv('rect', { y: PT - 14, height: H - PT + 14, width: sw, class: 'band', x: -999 }), sel = sv('rect', { y: PT - 14, height: H - PT + 14, class: 'zsel', x: -999, width: 0 }); svg.prepend(band); svg.append(sel);
-    const at = e => Math.max(0, Math.min(slots.length - 1, Math.floor((e.clientX - svg.getBoundingClientRect().left) / sw))), panel = e => { const y = e.clientY - svg.getBoundingClientRect().top; return panels.filter(q => y >= q.y0 - 10).at(-1)?.j || 0; }, hide = () => { tip.hidden = true; band.setAttribute('x', -999); }; let d0 = null, moved = false;
-    const tl = (c, t, v) => el('div', { className: 'tl' }, el('i', { className: c }), el('span', { textContent: t }), el('b', { className: 'num', textContent: v }));
-    const show = e => {
-      const i = at(e), s = slots[i]; if (s.brk) return hide(); band.setAttribute('x', x(i) - sw / 2); const j = panel(e), v = s.v[j], rows = [el('b', { textContent: long(s.k) }), el('div', { className: 'soft', textContent: s.gs.length ? pl(s.gs.length, 'partida', 'partidas') : 'Sin partidas' })];
-      if (s.gs.length) rows.push(...SER.map(([k, t], z) => s.v[z].n ? tl('ln' + k, t, s.v[z].acc == null ? '–' : dec(s.v[z].acc, 1) + ' %') : '')); if (v.n) rows.push(el('hr'), el('div', { className: 'soft', textContent: `Errores por partida, ${SER[j][1].toLowerCase()}` }), ...SEV.map(([q, t, c], z) => F.g.has(q) ? tl(c, cap(t), dec(v.e[z])) : ''), tl('', 'Total', dec(sum(v.e))));
-      tip.replaceChildren(...rows); tip.hidden = false; const wr = wrap.getBoundingClientRect(), px = svg.getBoundingClientRect().left - wr.left + x(i), tw = tip.offsetWidth, L = px + sw / 2 + 10 + tw < wr.width ? px + sw / 2 + 10 : px - sw / 2 - 10 - tw; tip.style.left = Math.max(0, Math.min(wr.width - tw, L)) + 'px'; tip.style.top = Math.max(0, Math.min(H - tip.offsetHeight, e.clientY - wr.top - 40)) + 'px';
-    };
-    svg.addEventListener('pointermove', e => { if (d0 !== null && at(e) !== d0) moved = true; if (d0 !== null && moved) { const a = Math.min(d0, at(e)), b = Math.max(d0, at(e)); sel.setAttribute('x', a * sw); sel.setAttribute('width', (b - a + 1) * sw); tip.hidden = true; return; } if (e.pointerType === 'mouse') show(e); });
-    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && d0 === null) hide(); });
-    svg.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; d0 = at(e); moved = false; svg.setPointerCapture(e.pointerId); });
-    svg.addEventListener('pointerup', e => { if (d0 === null) return; const a = d0, b = at(e); d0 = null; sel.setAttribute('x', -999); if (!moved || a === b) return; const kk = slots.slice(Math.min(a, b), Math.max(a, b) + 1).filter(s => !s.brk && s.gs.length).map(s => s.k); if (kk.length) { progress.zoom = { per, a: kk[0], b: kk.at(-1) }; redo(); } });
-    svg.addEventListener('click', e => { if (moved) { moved = false; return; } const i = at(e), s = slots[i], j = panel(e), it = s.v?.[j].it || [], go = () => see(`${long(s.k)}, ${SER[j][1].toLowerCase()}`, it); if (!hover && last !== i + ':' + j) { last = i + ':' + j; show(e); if (it.length) tip.append(el('button', { className: 'fc', textContent: 'Ver errores', onclick: go })); return; } if (it.length) go(); });
-    axis.replaceChildren(ax); scr.replaceChildren(svg); wrap.replaceChildren(heads, axis, scr, tip); scr.scrollLeft = scr.scrollWidth;
+    svg.append(sel); const at = e => Math.max(0, Math.min(slots.length - 1, Math.floor((e.clientX - svg.getBoundingClientRect().left) / sw))), hide = () => { tip.hidden = true; band.setAttribute('x', -999); }; let d0 = null, moved = false;
+    const show = e => { const i = at(e), s = slots[i]; band.setAttribute('x', x(i) - sw / 2); tip.replaceChildren(el('b', { textContent: s.long }), ...tipOf(s)); tip.hidden = false; const wr = wrap.getBoundingClientRect(), px = svg.getBoundingClientRect().left - wr.left + x(i), tw = tip.offsetWidth, L = px + sw / 2 + 10 + tw < wr.width ? px + sw / 2 + 10 : px - sw / 2 - 10 - tw; tip.style.left = Math.max(0, Math.min(wr.width - tw, L)) + 'px'; tip.style.top = Math.max(0, Math.min(H - tip.offsetHeight, e.clientY - wr.top - 40)) + 'px'; };
+    svg.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (d0 !== null && at(e) !== d0) moved = true; if (d0 !== null && moved) { const a = Math.min(d0, at(e)), b = Math.max(d0, at(e)); sel.setAttribute('x', a * sw); sel.setAttribute('width', (b - a + 1) * sw); tip.hidden = true; return; } show(e); });
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && d0 === null) hide(); }); svg.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; d0 = at(e); moved = false; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener('pointerup', e => { if (d0 === null) return; const a = d0, b = at(e); d0 = null; sel.setAttribute('x', -999); if (!moved || a === b) return; V.a = slots[Math.min(a, b)].k; V.b = slots[Math.max(a, b)].k; redo(); });
+    svg.addEventListener('click', e => { if (moved) { moved = false; return; } const i = at(e), s = slots[i]; if (!hover && last !== i) { last = i; show(e); if (click && s.items.length) tip.append(el('button', { className: 'fc', textContent: more || 'Ver', onclick: () => click(s) })); return; } if (click && s.items.length) click(s); });
+    axis.replaceChildren(ax); scr.replaceChildren(svg); wrap.replaceChildren(...heads, axis, scr, tip); scr.scrollLeft = scr.scrollWidth;
   }
-  box.append(el('div', { className: 'pgb' }, seg, zb, el('span', { className: 'soft', textContent: hover ? 'Pasa por encima para ver el detalle, pulsa para ver los errores y arrastra para ampliar.' : 'Toca un periodo para ver el detalle.' })), el('div', { className: 'pgl' }, legA, legE), wrap);
-  requestAnimationFrame(paint); let rw = 0; new ResizeObserver(() => { const w = box.clientWidth; if (w && Math.abs(w - rw) > 8) { if (rw) paint(); rw = w; } }).observe(box);
-  /* Los mismos datos en tabla */
-  const row = s => el('tr', {}, ...[lab(s.k), s.gs.length, s.v[0].acc == null ? '–' : dec(s.v[0].acc, 1) + ' %', ...s.v[0].e.map(e => dec(e)), dec(sum(s.v[0].e))].map(t => el('td', { textContent: t })));
-  const tb = el('details', { className: 'pgd' }, el('summary', {}, el('span', { textContent: 'Ver los datos en una tabla' })), el('div', { className: 'pgo' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Periodo', 'Partidas', 'Precisión', ...SEV.map(s => cap(s[1])), 'Total'].map(t => el('th', { textContent: t })))), el('tbody', {}, ...real.slice().reverse().map(row)))));
-  return [box, tb];
+  box.append(wrap); requestAnimationFrame(paint); let rw = 0; new ResizeObserver(() => { const w = box.clientWidth; if (w && Math.abs(w - rw) > 8) { if (rw) paint(); rw = w; } }).observe(box); return box;
+}
+/* Botones de periodo, «Ver todo» y pista */
+export function timeBar({ pers, per, set, V, redo, long }) {
+  const seg = el('div', { className: 'seg pgs', role: 'group', ariaLabel: 'Agrupar por' }, ...pers.map(k => { const b = el('button', { textContent: PER[k].t, onclick: () => { V.a = V.b = null; V.fit = false; set(k); } }); b.setAttribute('aria-pressed', k === per); return b; }));
+  const zoomed = V.a != null, b = long || zoomed || V.fit ? el('button', { className: 'fc', textContent: zoomed || !V.fit ? 'Ver todo' : 'Ver lo reciente', onclick: () => { const f = zoomed ? true : !V.fit; V.a = V.b = null; V.fit = f; redo(); } }) : '';
+  return el('div', { className: 'pgb' }, seg, b, el('span', { className: 'soft', textContent: hover ? 'Pasa por encima para ver el detalle y arrastra para ampliar.' : 'Toca un periodo para ver el detalle.' }));
+}
+export const tipLine = (c, t, v) => el('div', { className: 'tl' }, el('i', { className: c }), el('span', { textContent: t }), el('b', { className: 'num', textContent: v }));
+/* Bien y mal en el tiempo, para los entrenadores. rows: [{at: Date, ok: bool}] */
+const VV = {};
+export function okko({ rows, name, X, unit, redo }) {
+  if (!rows.length) return [el('p', { className: 'soft', textContent: `Aquí verás ${unit} bien y mal cada día en cuanto entrenes.` })]; const cfg = X.cfg(), per = cfg.pere || 'd', V = VV[name] ||= {}, S = slotsOf(rows, per, new Date()), ok = s => s.items.filter(x => x.ok).length, ko = s => s.items.length - ok(s), nice = n => n.toLocaleString('es', { useGrouping: 'always' });
+  const go = () => redo(); while (S.length < 7) { const k = S[0].k - 1; S.unshift({ k, lab: PER[per].lab(k), long: PER[per].long(k), items: [] }); }
+  return [timeBar({ pers: ['d', 'w', 'm', 'y'], per, set: k => { cfg.pere = k; X.saveCfg(); go(); }, V, redo: go, long: S.length > 20 }), timeChart({ slots: S, V, redo: go, minW: 44, panels: [{ t: 'Bien y mal', sub: unit, h: 210, bars: s => [[ok(s), 'ok'], [ko(s), 'ko']], int: true, min: 4, fmt: nice, leg: [['cok', 'Bien'], ['cko', 'Mal']] }, { t: 'Acierto', h: 150, full: true, line: s => s.items.length ? 100 * ok(s) / s.items.length : null }], tip: s => s.items.length ? [tipLine('cok', 'Bien', nice(ok(s))), tipLine('cko', 'Mal', nice(ko(s))), tipLine('', 'Acierto', Math.round(100 * ok(s) / s.items.length) + ' %')] : [el('div', { className: 'soft', textContent: 'Sin entrenar' })] })];
 }

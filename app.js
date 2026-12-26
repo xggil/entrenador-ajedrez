@@ -1,18 +1,20 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '21' && !location.search.includes('r=21')) location.replace(location.pathname + '?r=21' + location.hash);
-import { Chess } from './chess.js?v=21';
-import { PIECES } from './pieces.js?v=21';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=21';
-import * as D from './data.js?v=21';
-import * as L from './lichess.js?v=21';
-import { initGames } from './partidas.js?v=21';
-import { initExercises } from './ejercicios.js?v=21';
-import { initReports } from './informes.js?v=21';
-import { initBook } from './repertorio.js?v=21';
-import { initBoard } from './tablero.js?v=21';
-import { initTypes } from './errores.js?v=21';
-import { initSheet } from './planilla.js?v=21';
-import { sheet, form, menu, toast } from './ui.js?v=21';
+if (document.documentElement.dataset.v !== '22' && !location.search.includes('r=22')) location.replace(location.pathname + '?r=22' + location.hash);
+import { Chess } from './chess.js?v=22';
+import { PIECES } from './pieces.js?v=22';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, mv, pathTo } from './core.js?v=22';
+import * as D from './data.js?v=22';
+import * as L from './lichess.js?v=22';
+import { initGames } from './partidas.js?v=22';
+import { initExercises } from './ejercicios.js?v=22';
+import { initReports } from './informes.js?v=22';
+import { initBook } from './repertorio.js?v=22';
+import { initBoard } from './tablero.js?v=22';
+import { initTypes } from './errores.js?v=22';
+import { initSheet } from './planilla.js?v=22';
+import { sheet, form, menu, toast } from './ui.js?v=22';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=22';
+import { okko } from './graficos.js?v=22';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -20,12 +22,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=21';
+import { isPhone } from './partidas.js?v=22';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
-const DEF = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' }; let cfg = JSON.parse(JSON.stringify(DEF));
+const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: 'all' }; let cfg = JSON.parse(JSON.stringify(DEF));
+
+/* En el móvil la pantalla no se amplía: ni con dos dedos ni con doble toque */
+if (matchMedia('(pointer:coarse)').matches) { for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false }); document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false }); document.addEventListener('dblclick', e => e.preventDefault(), { passive: false }); }
 
 /* ================= Datos ================= */
-let dirty = {}, dirtyLog = new Set(), saving = null, evals = new Map(), user = null;
+let att = [], dirty = {}, dirtyLog = new Set(), saving = null, evals = new Map(), user = null;
 const LS = () => 'pendiente-' + user.id;
 
 async function load() {
@@ -76,11 +81,26 @@ async function build() {
     addCards(cards, ch, trees.get(ch.id), sideOf(ch), cfg.depth * 2, !!+cfg.alts); const k = critNodes(ch, trees.get(ch.id), sideOf(ch), cfg.depth * 2); if (k.size) crit.set(ch.id, k);
     if (performance.now() - t > 60) { await wait(0); t = performance.now(); }
   }
-  if (crit.size) for (const c of cards.values()) { const k = r => crit.get(r.ch.id)?.get(r.n); c.crit = c.refs.some(r => k(r)) || c.refs.every(r => k(r) !== undefined); }
-  for (const c of cards.values()) for (const r of c.refs) { const k = cost(r.n) + (r.ch.fen ? 8 : 0); if (!(c.cost < k)) c.cost = k; }
+  lines = makeLines(crit);
 }
-/* Orden de estudio: primero lo que sale antes y lo que el rival juega como línea principal */
-function cost(n) { let x = n.ply * .5; for (let a = n; a.p; a = a.p) if (a.p.t !== n.t) { const i = a.p.ch.indexOf(a); if (i) x += 1.5 + i * .5; } return x; }
+/* Una línea es un camino del repertorio hasta su final, con todas las respuestas del rival y tu jugada principal */
+let lines = [];
+function makeLines() {
+  const M = new Map(), max = cfg.depth * 2;
+  for (const s of studies) for (const ch of s.chapters) {
+    if (cfg.off[ch.id]) continue; const side = sideOf(ch), st = [treeOf(ch)];
+    while (st.length) {
+      const n = st.pop(); let go = []; if (n.ply < max) { if (n.t !== side) go = n.ch; else { const { main, alts } = answers(n); go = !main ? [] : !n.p && !ch.fen ? n.ch : +cfg.alts ? [main, ...alts] : [main]; } }
+      if (go.length) { for (let i = go.length; i--;) st.push(go[i]); continue; } if (!n.p) continue; let e = n; while (e && e.t === side) e = e.p; if (!e?.p) continue; // acaba siempre en una jugada tuya
+      const id = 'n:' + side + e.k, o = M.get(id), c = isCrit(ch, n); if (o) { if (!o.refs.some(r => r.ch === ch)) o.refs.push({ ch, n: e, end: n }); o.crit ||= c; } else M.set(id, { id, side, crit: c, refs: [{ ch, n: e, end: n }] });
+    }
+  }
+  return [...M.values()];
+}
+/* Posiciones donde te has salido del repertorio en el último año */
+let devK = null; const devKeys = () => { if (devK) return devK; const L = X.games.list(); if (!L.length) return new Set(); devK = new Set(); const y = new Date(Date.now() - 365 * 864e5).toISOString(); for (const g of L) { if ((g.played_at || '') < y) continue; const d = X.games.deviation(g); if (d.t === 'yo') devK.add(g.color + d.k); } return devK; };
+const isDev = l => l.dev ??= (K => K.size > 0 && l.refs.some(r => { for (let a = r.n; a; a = a.p) if (K.has(l.side + a.k)) return true; return false; }))(devKeys());
+const hot = l => l.crit || isDev(l), lineSt = l => state(stats[l.id], cfg.mrev || 3, hot(l)), lineW = l => (l.crit ? 3 : 1) * (isDev(l) ? 3 : 1) * (poor(stats[l.id]) ? 3 : 1);
 
 /* ================= Tablero ================= */
 const B = $('board'); let pcs = {}, flip = false, chess = new Chess(), canMove = false, sel = null, onUser = null;
@@ -150,79 +170,34 @@ B.addEventListener('contextmenu', e => rightFn && e.preventDefault()); B.addEven
 function pick(s) { sel = s; mark('sel', s); mark('dot', ...(s ? new Set(chess.moves({ square: s, verbose: true }).map(m => m.to)) : [])); }
 
 /* ================= Entrenamiento ================= */
-let stale = false, line = null, run = 0, lines = 0, relearn = [], recent = [];
-const inScope = (c, sc = cfg.scope) => {
-  if (cfg.solocrit && !c.crit) return false;
-  const [k, v] = [sc.slice(0, 2), sc.slice(2)];
-  if (k === 's:') return c.refs.some(r => study4.get(r.ch.id).id === v);
-  if (k === 'c:') return c.refs.some(r => r.ch.id === v);
-  if (sc === 'w' || sc === 'b') return c.id[0] === sc;
-  if (sc === 'fail') return isWeak(c.id);
-  return true;
+let stale = false, line = null, run = 0; const P1 = picker();
+const inScope = (l, sc = cfg.scope) => {
+  if (cfg.solocrit && !l.crit) return false; const k = sc.slice(0, 2), v = sc.slice(2);
+  if (k === 's:') return l.refs.some(r => study4.get(r.ch.id)?.id === v); if (k === 'c:') return l.refs.some(r => r.ch.id === v); if (sc === 'w' || sc === 'b') return l.side === sc; return true;
 };
-const isWeak = id => { const s = stats[id]; return !!s && s[3] > 0 && (s[0] < 3 || s[3] / (s[2] + s[3]) > .34); };
-const isDue = id => { const s = stats[id]; return !!s && s[1] <= Date.now(); };
-const newLeft = () => cfg.neu - (log[today()]?.[2] || 0);
-
-function choose() {
-  const pool = [...cards.values()].filter(c => inScope(c));
-  const r = relearn.find(x => x.at <= lines && cards.has(x.id)); if (r) { relearn = relearn.filter(x => x !== r); return cards.get(r.id); }
-  const fresh = a => { const f = a.filter(c => !recent.includes(c.id)); return f.length ? f : a; };
-  const top = (a, f) => fresh(a).reduce((m, c) => { const w = f(c); return !m || w > m.w ? { c, w } : m; }, null)?.c;
-  const due = pool.filter(c => isDue(c.id)), neu = cfg.scope === 'fail' ? [] : pool.filter(c => !stats[c.id]);
-  const only = a => { const k = a.filter(c => c.crit); return k.length ? k : a; }; // las críticas, primero
-  const byWeak = c => weakness(stats[c.id]) * (.6 + Math.random() * .8);
-  if (due.length && (newLeft() <= 0 || !neu.length || Math.random() < .75)) return top(only(due), byWeak);
-  if (neu.length && newLeft() > 0) return top(only(neu), c => -c.cost - Math.random());
-  const seen = pool.filter(c => stats[c.id]);
-  // todo al día: práctica libre, con más peso para lo que fallas
-  if (seen.length) { const a = fresh(seen); let x = Math.random() * a.reduce((s, c) => s + weakness(stats[c.id]), 0); for (const c of a) if ((x -= weakness(stats[c.id])) <= 0) return c; return a[0]; }
-  return top(neu, c => -c.cost);
-}
+const pool = () => lines.filter(l => inScope(l));
 const say1 = (t, cls = '') => { $('ask').textContent = t; $('ask').className = cls; };
 const btn = (d, n, a) => { $('dunno').hidden = !d; $('next').hidden = !n; $('again').hidden = !a; $('nav2').hidden = !a; };
 const cid = n => line.side + n.k;
 
-async function start(card, repeat) {
+async function start(L) {
   if ($('train').hidden || owner !== 'ab') { stale = true; return; }
-  const me = ++run; canMove = false; $('note').textContent = ''; $('moves').textContent = ''; btn(0, 0, 0); arrow();
-  if (!cards.size) { say1(studies.length ? 'No hay ningún capítulo activado.' : 'Todavía no hay repertorio.'); $('ctx').textContent = 'Ve a Repertorio para crear o importar aperturas.'; return; }
-  card ||= choose();
-  if (!card) { say1(cfg.solocrit ? 'No hay líneas críticas aquí.' : cfg.scope === 'fail' ? 'No tienes fallos pendientes.' : 'Aquí no hay nada que preguntar.'); $('ctx').textContent = cfg.solocrit ? 'Márcalas con la estrella en Repertorio, o quita el filtro ★ de arriba.' : 'Elige otra parte del repertorio arriba.'; chess = new Chess(); draw(); count(); return; }
-  recent = [card.id, ...recent].slice(0, 6);
-  const refs = card.refs.filter(r => cfg.scope[1] !== ':' || (cfg.scope[0] === 'c' ? r.ch.id : study4.get(r.ch.id).id) === cfg.scope.slice(2));
-  const ref = repeat || (refs.length ? refs : card.refs)[Math.floor(Math.random() * (refs.length || card.refs.length))];
-  const path = []; for (let n = ref.n; n; n = n.p) path.unshift(n);
-  const side = card.id[0];
-  let from = path.findIndex(n => n.t === side && n.ch.length && (!stats[side + n.k] || isDue(side + n.k) || n === ref.n) && (n.p || ref.ch.fen)); if (repeat) from = Math.min(from, line?.from ?? from);
-  line = { card, ref, path, side, from, ok: 0, ko: 0, sans: [], ucis: [], fen: ref.ch.fen || START, wasNew: !stats[card.id] };
-  flip = side === 'b'; chess = new Chess(line.fen);
-  const jump = Math.max(0, from - 5);
-  for (let i = 1; i <= jump; i++) rec(chess.move({ from: path[i].u.slice(0, 2), to: path[i].u.slice(2, 4), promotion: path[i].u[4] }), path[i]);
-  draw(jump ? path[jump].u : null); history(); count();
-  $('ctx').textContent = title(study4.get(ref.ch.id)); say1(side === 'w' ? 'Llevas blancas' : 'Llevas negras');
-  let cur = path[jump]; await wait(500);
-  while (me === run) {
-    if (cur.t !== side) {
-      if (!cur.ch.length || cur.ply >= cfg.depth * 2) break;
-      const nx = path[cur.ply + 1] || reply(cur); await wait(cur.ply >= from ? 420 : 200); if (me !== run) return;
-      rec(play(nx.u), nx); history(); cur = nx; continue;
-    }
-    if (cur.ply >= cfg.depth * 2) break;
-    const past = cur.ply >= path.length - 1, want = (!past && path[cur.ply + 1]) || answers(cur).main;
-    if (!want) break;
-    const s = stats[cid(cur)];
-    if (cur.ply > ref.n.ply && !s && !line.wasNew && newLeft() <= 0) break;
-    if (cur.ply < from || (cur !== ref.n && s && s[0] >= 3 && s[1] > Date.now())) { await wait(200); if (me !== run) return; rec(play(want.u), want); history(); cur = want; continue; }
-    await ask(cur, want, me); if (me !== run) return;
-    cur = want;
+  const me = ++run; canMove = false; $('note').textContent = ''; $('moves').textContent = ''; btn(0, 0, 0); arrow(); count();
+  if (!lines.length) { say1(studies.length ? 'No hay ningún capítulo activado.' : 'Todavía no hay repertorio.'); $('ctx').textContent = 'Ve a Repertorio para crear o importar aperturas.'; return; }
+  const A = pool(); L ||= P1.next(A, lineSt, lineW);
+  if (!L) { say1(cfg.solocrit ? 'No hay líneas críticas aquí.' : 'Aquí no hay ninguna línea.'); $('ctx').textContent = cfg.solocrit ? 'Márcalas con la estrella en Repertorio, o quita el filtro ★ de arriba.' : 'Elige otra parte del repertorio arriba.'; chess = new Chess(); draw(); return; }
+  const refs = L.refs.filter(r => cfg.scope[1] !== ':' || (cfg.scope[0] === 'c' ? r.ch.id : study4.get(r.ch.id)?.id) === cfg.scope.slice(2)), ref = (refs.length ? refs : L.refs)[0], path = [ref.n]; while (path[0].p) path.unshift(path[0].p);
+  const side = L.side, st = lineSt(L), mine = path.filter((n, i) => n.t === side && i < path.length - 1 && (n.p || ref.ch.fen)), known = n => stats[side + n.k]?.[0] >= 1, last = mine.at(st === 'ko' || hot(L) ? -8 : -4) || mine[0], first = mine.find(n => !known(n)), from = Math.min(first ? first.ply : 1e9, last?.ply ?? 0) - path[0].ply;
+  line = { L, ref, path, side, from, ok: 0, ko: 0, sans: [], ucis: [], fen: ref.ch.fen || START, t0: Date.now(), st };
+  flip = side === 'b'; chess = new Chess(line.fen); const jump = Math.max(0, from - 5);
+  for (let i = 1; i <= jump; i++) rec(chess.move(mv(path[i].u)), path[i]);
+  draw(jump ? path[jump].u : null); history(); const tags = [st === 'ko' ? 'fallada la última vez' : st === 'old' ? 'toca revisarla' : st === 'ok' ? 'repaso' : '', L.crit ? 'crítica' : '', isDev(L) ? 'te saliste de aquí en una partida' : ''].filter(Boolean).join(', ');
+  $('ctx').textContent = `${title(study4.get(ref.ch.id))} · ${ref.ch.name}${tags ? ` (${tags})` : ''}`; say1(side === 'w' ? 'Llevas blancas' : 'Llevas negras'); let cur = path[jump]; await wait(450);
+  for (let i = jump + 1; i < path.length && me === run; i++) {
+    const nx = path[i]; if (cur.t !== side || i - 1 < from) { await wait(cur.t !== side && i > from ? 400 : 190); if (me !== run) return; rec(play(nx.u), nx); history(); cur = nx; continue; }
+    await ask(cur, nx, me); if (me !== run) return; cur = nx;
   }
   if (me === run) finish(cur);
-}
-/* El rival elige: más probable la rama con más trabajo pendiente para ti */
-function reply(n) {
-  const w = n.ch.map((c, i) => { const s = stats[line.side + c.k]; return (c.ch.length ? 1 : .15) * (s ? .15 + 2 * weakness(s) * (s[1] <= Date.now() ? 2 : 1) : 1) + (i ? 0 : .4); });
-  let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((x -= w[i]) <= 0) return n.ch[i]; return n.ch[0];
 }
 function rec(m, n) { line.sans.push(m.san); line.ucis.push(n.u); line.node = n; }
 function history(upto = line.sans.length) {
@@ -261,17 +236,15 @@ function note(n) { $('note').textContent = n?.c || ''; $('note').scrollTop = 0; 
 
 function record(id, ok, wrong) {
   const isNew = !stats[id], d = log[today()] ||= [0, 0, 0];
-  stats[id] = grade(stats[id], ok, Date.now(), wrong, cards.get(id)?.crit); dirty[id] = stats[id];
+  stats[id] = grade(stats[id], ok, Date.now(), wrong); dirty[id] = stats[id];
   d[ok ? 0 : 1]++; if (isNew) d[2]++; dirtyLog.add(today());
-  relearn = relearn.filter(x => x.id !== id); if (!ok) relearn.push({ id, at: lines + 3 });
-  count();
 }
 function finish(end) {
-  lines++; canMove = false; const t = line.ok + line.ko;
-  say1(!t ? 'Línea repasada' : line.ko ? `Línea terminada: ${line.ok} de ${t} a la primera` : 'Línea perfecta', line.ko ? '' : 'ok');
-  $('ctx').textContent = title(study4.get(line.ref.ch.id)) + ' · ' + line.ref.ch.name + (isLeaf(end, line.side) ? ' · Final: ' + evalText(evals.get(end.k)?.cp) + ' (' + evalWord(evals.get(end.k)?.cp) + ')' : ''); note(end);
+  canMove = false; const t = line.ok + line.ko, ok = !line.ko, id = line.L.id; stats[id] = grade(stats[id], ok, Date.now(), ''); dirty[id] = stats[id]; P1.done(id, ok); X.attempt({ exercise: id, kind: 'linea', score: ok ? 1 : 0, ms: Math.min(36e5, Date.now() - line.t0) });
+  say1(ok ? 'Línea OK' : `Línea KO: ${line.ko} ${line.ko === 1 ? 'fallo' : 'fallos'} de ${t}`, ok ? 'ok' : 'ko'); if (!ok) $('ctx').textContent = 'Volverá a salir dentro de unas líneas.'; else
+  $('ctx').textContent = title(study4.get(line.ref.ch.id)) + ' · ' + line.ref.ch.name + (isLeaf(line.ref.end, line.side) && evals.get(line.ref.end.k) ? ' · Final: ' + evalText(evals.get(line.ref.end.k).cp) + ' (' + evalWord(evals.get(line.ref.end.k).cp) + ')' : ''); note(end);
   const us = line.ucis.slice(), ch = line.ref.ch, st = study4.get(ch.id); $('li').onclick = () => X.ana.chapter(st, ch, us);
-  line.at = line.sans.length; btn(0, 1, 1); nav(0); flush();
+  line.at = line.sans.length; btn(0, 1, 1); nav(0); flush(); count(); scopeN();
 }
 function nav(d) {
   line.at = Math.max(0, Math.min(line.sans.length, line.at + d)); $('prev').disabled = !line.at; $('fwd').disabled = line.at === line.sans.length;
@@ -280,35 +253,38 @@ function nav(d) {
   draw(line.at ? line.ucis[line.at - 1] : null); history(line.at); note(n);
 }
 $('prev').onclick = () => nav(-1); $('fwd').onclick = () => nav(1);
-$('next').onclick = () => start(); $('again').onclick = () => start(line.card, line.ref);
+$('next').onclick = () => start(); $('again').onclick = () => start(line.L);
 document.addEventListener('keydown', e => { if ($('train').hidden || e.target.closest?.('select,input,dialog')) return; if (!$('nav2').hidden && e.key === 'ArrowLeft') nav(-1); else if (!$('nav2').hidden && e.key === 'ArrowRight') nav(1); else if (e.key === 'Enter' && !$('next').hidden && e.target.tagName !== 'BUTTON') start(); });
 
-function count() {
-  let d = 0; for (const c of cards.values()) if (isDue(c.id) && inScope(c)) d++;
-  const n = Math.max(0, newLeft()); $('cnt').textContent = warnT || `${d} por repasar, ${n} nuevas hoy`;
-}
+const lineName = l => { const r = l.refs[0], us = pathTo(r.n).map(a => a.u), g = new Chess(r.ch.fen || START), sans = us.map(u => g.move(mv(u)).san); return [`${title(study4.get(r.ch.id))} · ${r.ch.name}`, `… ${seq(sans.slice(-5), Math.max(0, sans.length - 5) + plyOf(r.ch.fen))}`]; };
+function count() { const A = pool(); $('cnt').textContent = warnT; $('cnt').hidden = !warnT; strip($('als'), tally(A, lineSt), 'Líneas', () => pickList('Líneas KO', A.filter(l => lineSt(l) === 'ko').map(l => [...lineName(l), () => start(l)]))); }
+/* Arriba: todo, un color o una apertura; al elegir apertura, su capítulo */
 function scopes() {
-  const o = (v, t) => el('option', { value: v, textContent: t }), g = (l, ...k) => { const x = el('optgroup', { label: l }); x.append(...k); return x; };
-  $('scope').replaceChildren(o('all', 'Todo el repertorio'), o('w', 'Con blancas'), o('b', 'Con negras'), o('fail', 'Mis fallos'), g('Por apertura', ...studies.map(s => o('s:' + s.id, title(s)))));
-  if (cfg.scope[0] === 'c' && cfg.scope[1] === ':') { const s = study4.get(cfg.scope.slice(2)), c = s?.chapters.find(c => c.id === cfg.scope.slice(2)); if (c) $('scope').append(g('Capítulo', o(cfg.scope, c.name))); else cfg.scope = 'all'; }
-  $('scope').value = cfg.scope; if (!$('scope').value) $('scope').value = cfg.scope = 'all';
+  const o = (v, t) => el('option', { value: v, textContent: t }), g = (l, ...k) => { const x = el('optgroup', { label: l }); x.append(...k); return x; }, sideS = s => { const c = s.chapters.filter(c => !cfg.off[c.id]).map(sideOf); return c.filter(x => x === 'w').length >= c.length / 2 ? 'w' : 'b'; };
+  if (cfg.scope === 'fail') cfg.scope = 'all'; const ch = cfg.scope.startsWith('c:') && studies.find(s => s.chapters.some(c => c.id === cfg.scope.slice(2))), top = ch ? 's:' + ch.id : cfg.scope, B = c => studies.filter(s => sideS(s) === c).map(s => o('s:' + s.id, title(s)));
+  $('scope').replaceChildren(o('all', 'Todo'), o('w', 'Blancas'), o('b', 'Negras'), g('Aperturas con blancas', ...B('w')), g('Aperturas con negras', ...B('b'))); $('scope').value = top; if (!$('scope').value) $('scope').value = cfg.scope = 'all';
+  const s = cfg.scope[1] === ':' && studies.find(s => 's:' + s.id === $('scope').value), S2 = $('scope2'); S2.hidden = !s || s.chapters.length < 2; if (s) { S2.replaceChildren(o('s:' + s.id, 'Toda la apertura'), ...s.chapters.filter(c => !cfg.off[c.id]).map(c => o('c:' + c.id, c.name))); S2.value = cfg.scope; if (!S2.value) S2.value = cfg.scope = 's:' + s.id; } scopeN();
 }
+/* Junto a cada nombre, las hechas y el total */
+function scopeN() { if (!lines.length) return; const T = new Map(), add = (k, d) => { const x = T.get(k) || [0, 0]; x[0] += d; x[1]++; T.set(k, x); }; for (const l of lines) { const st = lineSt(l), d = st === 'ok' || st === 'ko' ? 1 : 0; add('all', d); add(l.side, d); for (const k of new Set(l.refs.flatMap(r => ['c:' + r.ch.id, 's:' + study4.get(r.ch.id)?.id]))) add(k, d); } for (const q of [...$('scope').options, ...$('scope2').options]) { q._t ||= q.textContent; const x = T.get(q.value) || [0, 0]; q.textContent = `${q._t} (${x[0]}/${x[1]})`; } }
 const critBtn = () => { $('crit').setAttribute('aria-pressed', !!cfg.solocrit); };
-$('crit').onclick = () => { cfg.solocrit = !cfg.solocrit; saveCfg(); critBtn(); relearn = []; toast(cfg.solocrit ? 'Solo líneas críticas' : 'Todas las líneas'); start(); };
-$('tset').onclick = async () => { const N = a => a.map(x => [x, x]), r = await form('Ajustes del entrenamiento', [{ k: 'depth', t: 'Entrenar hasta la jugada', opts: N([6, 8, 10, 12, 15, 20, 30]), v: cfg.depth }, { k: 'neu', t: 'Posiciones nuevas al día', opts: N([0, 10, 20, 30, 50, 100]), v: cfg.neu }, { k: 'alts', t: 'Mis jugadas alternativas', opts: [[0, 'Solo mi línea principal'], [1, 'Preguntar también las alternativas']], v: +cfg.alts }], 'Guardar', `Ahora entrenas ${cards.size.toLocaleString('es')} posiciones. Cuando se acaban las nuevas, solo repasas.`); if (!r) return; for (const k in r) cfg[k] = +r[k]; saveCfg(); await build(); start(); };
+$('crit').onclick = () => { cfg.solocrit = !cfg.solocrit; saveCfg(); critBtn(); P1.reset(); toast(cfg.solocrit ? 'Solo líneas críticas' : 'Todas las líneas'); start(); };
+$('tset').onclick = async () => { const N = a => a.map(x => [x, x]), r = await form('Ajustes del entrenamiento', [{ k: 'mrev', t: 'Volver a pedir lo que hiciste bien', opts: MREV, v: cfg.mrev || 3 }, { k: 'depth', t: 'Entrenar hasta la jugada', opts: N([6, 8, 10, 12, 15, 20, 30]), v: cfg.depth }, { k: 'alts', t: 'Mis jugadas alternativas', opts: [[0, 'Solo mi línea principal'], [1, 'Preguntar también las alternativas']], v: +cfg.alts }], 'Guardar', 'Las líneas críticas, las que más fallas y aquellas de las que te saliste en una partida vuelven en un tercio de ese tiempo.'); if (!r) return; for (const k in r) cfg[k] = +r[k]; saveCfg(); await build(); scopes(); start(); };
+const MREV = [[1, 'Al mes'], [2, 'A los 2 meses'], [3, 'A los 3 meses'], [6, 'A los 6 meses'], [12, 'Al año'], [600, 'Nunca']];
+$('scope2').onchange = e => setScope(e.target.value);
 $('scope').onchange = e => setScope(e.target.value);
-function setScope(v) { cfg.scope = v; relearn = []; scopes(); saveCfg(); view('train'); start(); }
+function setScope(v) { cfg.scope = v; P1.reset(); scopes(); saveCfg(); view('train'); start(); }
 
 /* ================= Secciones ================= */
 const VIEWS = ['login', 'train', 'rep', 'stats', 'cta', 'tac', 'pla', 'exd', 'par', 'inf', 'ana', 'ent'];
 let owner = 'ab', now = 'login', group = 'ap';
 /* Menú de arriba en cada sección */
 const SUB = {
-  ap: ['Aperturas', [['train', 'Entrenar'], ['rep', 'Repertorio'], ['stats', 'Datos']]],
-  tac: ['Táctica', [['tac', 'Entrenar'], ['tac:tipo', 'Mis errores'], ['tac:fallo', 'Fallados'], ['exd:tactica:temas', 'Temas'], ['exd:tactica:datos', 'Datos']]],
-  pla: ['Planes', [['pla', 'Entrenar'], ['pla:fallo', 'Fallados'], ['exd:plan:datos', 'Datos']]],
+  ap: ['Aperturas', [['train', 'Entrenar'], ['rep', 'Repertorio'], ['stats', 'Informe']]],
+  tac: ['Táctica', [['tac', 'Entrenar Táctica'], ['exd:tactica', 'Informe']]],
+  pla: ['Errores', [['pla', 'Entrenar'], ['exd:error', 'Informe']]],
   par: ['Partidas', [['par', 'Lista'], ['arbol', 'Árbol']]],
-  inf: ['Informes', [['inf:res', 'Resumen'], ['inf:err', 'Errores'], ['inf:ape', 'Aperturas'], ['inf:pro', 'Progreso'], ['inf:tip', 'Tipos']]],
+  inf: ['Informes', [['inf:res', 'Resumen'], ['inf:err', 'Fases'], ['inf:ape', 'Aperturas'], ['inf:pro', 'Historial'], ['inf:tip', 'Tipos']]],
 };
 const cur = (q, f) => document.querySelectorAll(q).forEach(b => f(b) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 function menuBar(key) {
@@ -321,45 +297,29 @@ async function view(v, key) {
   for (const s of VIEWS) $(s).hidden = s !== v; $('tabs').hidden = $('acc').hidden = v === 'login'; if (v !== 'tac' && v !== 'pla') X.exercises.stop();
   menuBar(key || (v === 'ana' ? (X.ana.state()?.kind === 'cap' ? 'rep' : X.ana.state()?.kind === 'game' ? 'par' : 'arbol') : v === 'inf' ? 'inf:' + X.reports.tab : v)); cur('#tabs button', b => b.dataset.m === group); cur('#acc', () => v === 'cta');
   if (v === 'rep') { if (stale) await build(); X.book.show(); } if (v === 'cta') account(); if (v === 'stats') { if (stale) await build(); flush(); showStats(); }
-  if (v === 'par') X.games.show(); if (v === 'inf') X.reports.show(); if (v === 'tac') X.exercises.show('tactica'); if (v === 'pla') X.exercises.show('plan');
+  if (v === 'par') X.games.show(); if (v === 'inf') X.reports.show(); if (v === 'tac') X.exercises.show('tactica'); if (v === 'pla') X.exercises.show('error');
   if (v === 'train' && (stale || owner !== 'ab')) { const s = stale, re = owner !== 'ab'; X.board.mount('ab'); if (s) { await build(); scopes(); } if (s || re) start(); }
   if (v !== 'ana') $(v).scrollTop = 0;
 }
 $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => X.go({ ap: 'train', tac: 'tac', pla: 'pla', par: 'par', inf: 'inf:res' }[b.dataset.m]));
 $('acc').onclick = () => view('cta');
 
+const opS = new Set();
 function showStats() {
-  const all = [...cards.values()], sn = all.filter(c => stats[c.id]), master = all.filter(c => stats[c.id]?.[0] >= 4).length;
-  let ok = 0, ko = 0, streak = 0; const day = i => today(Date.now() - i * 864e5);
-  for (let i = 0; i < 30; i++) { const d = log[day(i)]; if (d) { ok += d[0]; ko += d[1]; } }
-  for (let i = log[day(0)] ? 0 : 1; log[day(i)]; i++) streak++;
-  $('tiles').replaceChildren(...[[sn.filter(c => isDue(c.id)).length, 'por repasar ahora'], [ok + ko ? Math.round(100 * ok / (ok + ko)) + ' %' : '–', 'a la primera, 30 días'], [`${sn.length.toLocaleString('es')}`, `vistas de ${all.length.toLocaleString('es')}; ${master} dominadas`], [streak, streak === 1 ? 'día seguido' : 'días seguidos']].map(([a, b]) => el('div', {}, el('b', { textContent: a }), b)));
-  const ds = Array.from({ length: 14 }, (_, i) => day(13 - i)), mx = Math.max(10, ...ds.map(d => (log[d]?.[0] || 0) + (log[d]?.[1] || 0)));
-  $('days').replaceChildren(...ds.map(d => { const [a, b] = log[d] || [0, 0], o = el('i', { className: 'o' }), k = el('i', { className: 'k' }); o.style.height = a / mx * 80 + '%'; k.style.height = b / mx * 80 + '%'; return el('div', { title: `${a} aciertos, ${b} fallos` }, k, o, String(+d.slice(8))); }));
-  const wk = sn.filter(c => stats[c.id][3]).sort((a, b) => weakness(stats[b.id]) - weakness(stats[a.id])).slice(0, 10);
-  $('weak').replaceChildren(...(wk.length ? wk.map(c => {
-    const s = stats[c.id], r = c.refs[0], us = []; for (let n = r.n; n.p; n = n.p) us.unshift(n.u);
-    const g = new Chess(r.ch.fen || START), sans = us.map(u => g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
-    const w = s[5] && g.moves({ verbose: true }).find(m => m.from + m.to === s[5].slice(0, 4));
-    return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: title(study4.get(r.ch.id)) + ' · ' + r.ch.name }), el('br'), el('span', { className: 'soft', textContent: `${sans.length ? '… ' + seq(sans.slice(-4), Math.max(0, sans.length - 4) + plyOf(r.ch.fen)) : 'Posición inicial'}. ${s[3]} ${s[3] === 1 ? 'fallo' : 'fallos'} de ${s[2] + s[3]}${w ? '; jugaste ' + say(w.san) : ''}` })),
-      el('button', { textContent: 'Practicar', onclick: () => { cfg.scope = 'fail'; scopes(); view('train'); start(c); } }));
-  }) : [el('p', { textContent: 'Aún no hay fallos. Aparecerán aquí en cuanto entrenes.' })]));
-  $('by').replaceChildren(...studies.map(s => {
-    const cs = all.filter(c => c.refs.some(r => study4.get(r.ch.id) === s)), se = cs.filter(c => stats[c.id]), m = se.filter(c => stats[c.id][0] >= 4).length, a = se.reduce((x, c) => x + stats[c.id][2], 0), b = se.reduce((x, c) => x + stats[c.id][3], 0);
-    const i1 = el('i'), i2 = el('i'); i1.style.width = 100 * m / (cs.length || 1) + '%'; i2.style.width = 100 * (se.length - m) / (cs.length || 1) + '%';
-    return el('div', { className: 'st' }, el('b', { textContent: title(s) }), el('span', { className: 'soft', textContent: a + b ? `${Math.round(100 * a / (a + b))} % de acierto, ${se.length} de ${cs.length}` : `sin empezar, ${cs.length}` }), el('div', { className: 'tr' }, i1, i2));
-  }));
+  const A = lines.filter(() => true), S = l => stats[l.id], bySide = [['w', 'Blancas'], ['b', 'Negras']].map(([c, n]) => ({ n, items: A.filter(l => l.side === c), go: () => X.trainScope(c), sub: studies.map(s => ({ n: title(s), items: A.filter(l => l.side === c && l.refs.some(r => study4.get(r.ch.id) === s)), go: () => X.trainScope('s:' + s.id) })).filter(r => r.items.length) })).filter(r => r.items.length);
+  if (!opS.size) bySide.forEach(r => opS.add('Apertura' + r.n)); const B = el('div', { className: 'stbx' }); strip(B, tally(A, lineSt), 'Líneas', () => pickList('Líneas KO', A.filter(l => lineSt(l) === 'ko').map(l => [...lineName(l), () => { setScope('all'); start(l); }]))); const worst = A.filter(l => S(l)?.[3]).sort((a, b) => weakness(S(b)) - weakness(S(a))).slice(0, 8);
+  $('sbody').replaceChildren(B, ...okko({ rows: X.attempts(['linea']), name: 'linea', X, unit: 'líneas', redo: showStats }), el('h2', { textContent: 'Por apertura' }), table('Apertura', bySide, lineSt, S, opS, showStats), ...(worst.length ? [el('h2', { textContent: 'Lo que más fallas' }), ...worst.map(l => { const [a, b] = lineName(l), s = S(l); return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: a }), el('br'), el('span', { className: 'soft', textContent: `${b}. ${s[3]} KO de ${s[2] + s[3]}` })), el('button', { textContent: 'Repetir', onclick: async () => { await X.trainScope('all'); start(l); } })); })] : []));
 }
 
 /* ================= Lo que comparten las demás secciones ================= */
 const X = {
-  $, el, D, L, wait, title, sideOf, treeOf: ch => treeOf(ch), fenOf: (ch, n) => fenOf(ch, n), studies: () => studies, evals: () => evals, cfg: () => cfg, saveCfg: () => saveCfg(), view: (v, k) => view(v, k), flush: () => flush(), current: () => now, stale: () => { stale = true; X.games.bookChanged(); }, dropTree: id => trees.delete(id), scopes: () => { studyIndex(); scopes(); },
-  trainScope: async v => { if (stale) await build(); setScope(v); }, trainLine: async (ch, end, side) => { delete cfg.off[ch.id]; if (stale || !study4.has(ch.id)) await build(); let n = end; while (n && !(n.t === side && cards.has(side + n.k))) n = n.p; if (!n) return toast('Esta línea no tiene posiciones que entrenar.'); cfg.scope = 'c:' + ch.id; cfg.solocrit = false; critBtn(); scopes(); await view('train'); start(cards.get(side + n.k), { ch, n: cards.get(side + n.k).refs.find(r => r.ch.id === ch.id)?.n || n }); },
+  $, el, D, L, wait, title, sideOf, treeOf: ch => treeOf(ch), fenOf: (ch, n) => fenOf(ch, n), studies: () => studies, evals: () => evals, cfg: () => cfg, saveCfg: () => saveCfg(), view: (v, k) => view(v, k), flush: () => flush(), current: () => now, stale: () => { stale = true; devK = null; X.games.bookChanged(); }, dropTree: id => trees.delete(id), scopes: () => { studyIndex(); scopes(); },
+  trainScope: async v => { if (stale) await build(); setScope(v); }, trainLine: async (ch, end, side) => { delete cfg.off[ch.id]; await build(); const L = lines.filter(l => l.side === side && l.refs.some(r => r.ch.id === ch.id && pathTo(r.end).includes(end))); if (!L.length) return toast('Esta línea no tiene posiciones que entrenar.'); cfg.scope = 'c:' + ch.id; cfg.solocrit = false; critBtn(); scopes(); saveCfg(); await view('train'); start(L[0]); },
   async go(k) {
     const [a, b, c] = k.split(':'); if (a === 'arbol') return X.ana.tree();
-    if (a === 'tac' || a === 'pla') { X.exercises.mode(a === 'tac' ? 'tactica' : 'plan', b || ''); return view(a, k); } if (a === 'exd') { X.exercises.panel(b, c); group = b === 'plan' ? 'pla' : 'tac'; return view('exd', k); } if (a === 'inf') { X.reports.tab = b || 'res'; return view('inf', 'inf:' + X.reports.tab); } if (a === 'par') X.games.home(); return view(a);
+    if (a === 'exd') { X.exercises.panel(b); group = b === 'error' ? 'pla' : 'tac'; return view('exd', k); } if (a === 'inf') { X.reports.tab = b || 'res'; return view('inf', 'inf:' + X.reports.tab); } if (a === 'par') X.games.home(); return view(a);
   },
-  get stats() { return stats; }, dirty: id => { dirty[id] = stats[id]; }, newExercises() {},
+  get stats() { return stats; }, attempts: k => att.filter(a => k.includes(a.kind)).map(a => ({ at: new Date(a.at), ok: a.score >= .6, id: a.exercise })), attempt: a => { att.push({ ...a, at: new Date().toISOString() }); D.saveAttempt(a).catch(() => {}); }, trainLines: () => lines, dirty: id => { dirty[id] = stats[id]; }, newExercises() {},
   board: {
     mount(id) { if (owner === id) return; run++; shp = []; drawFn = tapFn = null; B.classList.remove('drw'); owner = id; canMove = false; onUser = null; $(id).append(B); },
     set(fen, black, last) { flip = !!black; chess = new Chess(fen); arrow(); draw(last); }, play: u => play(u), arrow: u => arrow(u),
@@ -403,7 +363,7 @@ async function enter(u, justLinked) {
     await load(); await build(); scopes();
     if (cards.size) start(); else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo en Repertorio, o conecta Lichess en Cuenta para importar tus estudios.'; } else { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo o impórtalo de Lichess en Repertorio.'; }
     if (justLinked) saveCfg('todo'); X.exercises.ready(); critBtn(); X.book.sort(); scopes();
-    Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).catch(e => console.error(e));
+    Promise.all([X.games.load(), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).catch(e => console.error(e));
   } catch (e) { say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
 /* Vuelta desde la página que lee planillas: las jugadas llegan en el enlace */

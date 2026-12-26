@@ -1,15 +1,15 @@
 // Tablero de análisis: motor en directo, variantes, comentarios, flechas, árbol y tus partidas en cada posición.
-import { Chess } from './chess.js?v=21';
-import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=21';
-import { Live } from './engine.js?v=21';
-import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=21';
-import { positions, signs, win, summarize, SIGN } from './analiza.js?v=21';
-import { typeAll } from './errores.js?v=21';
-import { explain } from './causas.js?v=21';
-import { isPhone } from './partidas.js?v=21';
+import { Chess } from './chess.js?v=22';
+import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=22';
+import { Live } from './engine.js?v=22';
+import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=22';
+import { positions, signs, win, summarize, SIGN } from './analiza.js?v=22';
+import { typeAll } from './errores.js?v=22';
+import { explain } from './causas.js?v=22';
+import { isPhone } from './partidas.js?v=22';
 
 export function initBoard(X) {
-  const { $, D, board } = X, ab = {}; let S = null, U = [], live = new Live(), onEng = false, tab = 'arbol', saveT = null, idle = null, back = null, setup = null;
+  const { $, D, board } = X, ab = {}; let S = null, U = [], live = new Live(), onEng = false, tab = 'arbol', saveT = null, idle = null, back = null;
   /* S: {kind: cap|game|libre, root, cur, fen0, side, title, study, ch, g, fold:Set, notes, black} */
   const fenAt = n => { const c = new Chess(S.fen0 || START); for (const a of pathTo(n)) c.move(mv(a.u)); return c; };
   const num = (n, first) => { const p = plyOf(S.fen0) + n.ply - 1; return p % 2 === 0 ? (p >> 1) + 1 + '. ' : first ? (p >> 1) + 1 + '... ' : ''; };
@@ -17,18 +17,18 @@ export function initBoard(X) {
 
   /* ---- abrir y cerrar ---- */
   async function open(o, at) {
-    await flushSave(); if (!S) back = X.current(); if (!o.keep) U = []; S = { alt: 0, fold: new Set(), notes: {}, side: 'w', ...o }; S.black = S.side === 'b'; S.cur = at || S.root; setup = null; let big = 0; walk(S.root, () => big++);
+    await flushSave(); if (!S) back = X.current(); if (!o.keep) U = []; S = { alt: 0, fold: new Set(), notes: {}, side: 'w', ...o }; S.black = S.side === 'b'; S.cur = at || S.root; let big = 0; walk(S.root, () => big++);
     if (big > 250) walk(S.root, n => { if (depthOf(n) >= 3 && n.p.ch[0] !== n) S.fold.add(n); });
     await X.view('ana'); label(); board.mount('nb'); tab = o.tab || 'arbol'; $('nsaved').textContent = ''; go(S.cur);
   }
   const depthOf = n => { let d = 0; for (let a = n; a.p; a = a.p) if (a.p.ch[0] !== a) d++; return d; };
   const label = () => {
     const g = S.g; $('ana').classList.toggle('isg', !!g); $('ntit').disabled = !g; $('ntit').title = g ? 'Corregir datos, analizar de nuevo o borrar' : ''; if (g) { $('ntit').replaceChildren(X.games.head(g)); X.games.fit($('ntit')); } else $('ntit').textContent = S.title;
-    $('ntabs').hidden = S.kind === 'arbol'; $('ntabs').querySelector('[data-t=errores]').hidden = !g; $('ntabs').querySelector('[data-t=arbol]').textContent = g ? 'Partida' : 'Variantes'; resume();
+    $('ntabs').hidden = S.kind === 'arbol'; $('ntabs').querySelector('[data-t=arbol]').textContent = g ? 'Partida' : 'Variantes'; resume();
   };
   /* Recuento y precisión arriba; tu mejor y tu peor momento en una línea */
   function resume() {
-    const { g, a } = S, B = $('gsum'), H = $('nsum'); H.replaceChildren(...(g?.summary && a ? [X.games.chips(g), g.summary.acc[0] != null ? X.games.accBar(g) : ''] : [])); B.hidden = !(g && a); if (B.hidden) return; const s = g.color === 'w' ? 1 : -1; let hi = 1, lo = 1; for (let i = 1; i < a.e.length; i++) { if (a.e[i][0] * s > a.e[hi][0] * s) hi = i; if (a.e[i][0] * s < a.e[lo][0] * s) lo = i; }
+    const { g, a } = S, B = $('gsum'), H = $('nsum'); H.replaceChildren(...(g?.summary && a ? [X.games.chips(g), g.summary.acc[0] != null ? X.games.accSq(g.summary.acc[0]) : ''] : [])); B.hidden = !(g && a); if (B.hidden) return; const s = g.color === 'w' ? 1 : -1; let hi = 1, lo = 1; for (let i = 1; i < a.e.length; i++) { if (a.e[i][0] * s > a.e[hi][0] * s) hi = i; if (a.e[i][0] * s < a.e[lo][0] * s) lo = i; }
     const b = (t, i) => el('button', { onclick: () => go(nodeAt(i)), title: `Jugada ${((i - 1) >> 1) + 1}` }, t, X.games.val(a.e[i][0], g.color), el('span', { className: 'soft', textContent: `(J-${((i - 1) >> 1) + 1})` })); B.replaceChildren(b('Mejor', hi), b('Peor', lo)); H.append(el('span', { className: 'mp' }, ...[['▲', hi], ['▼', lo]].map(([t, i]) => el('button', { textContent: `${t} ${Math.abs(a.e[i][0]) > 9000 ? evalText(a.e[i][0]).replace('mate en ', 'M') : evalText(a.e[i][0])}`, ariaLabel: `${t === '▲' ? 'Mejor' : 'Peor'} momento, jugada ${((i - 1) >> 1) + 1}`, onclick: () => go(nodeAt(i)) }))));
   }
   const nodeAt = i => { let n = S.root; while (i-- > 0 && n.ch[0]) n = n.ch[0]; return n; };
@@ -37,8 +37,8 @@ export function initBoard(X) {
   const mkRoot = (g, mt) => { const root = buildTree({ fen: g.fen || '', mt: g.moves }); let n = root; while (n.ch[0]) { n = n.ch[0]; n.g = true; } if (mt) mergeKeep(root, buildTree({ fen: g.fen || '', mt })); return root; };
   ab.game = async (g, ply, t, keep) => {
     if (!S) top0 = $('par').scrollTop; const [mt, a] = await Promise.all([D.getMt(g.id).catch(() => null), g.status === 'analizada' ? D.getAnalysis(g.id).catch(() => null) : null]), root = mkRoot(g, mt);
-    const P = positions(g), sg = a ? signs(a.e, P.info) : null, er = sg ? sg.map((s, i) => BADS.includes(s.g) && P.info[i].t === g.color ? i : -1).filter(i => i >= 0) : [], k = ply == null ? -1 : er.indexOf(ply);
-    let at = root; for (let i = 0; i < (ply || 0) && at.ch[0]; i++) at = at.ch[0]; return open({ kind: 'game', root, fen0: g.fen || null, side: g.color, g, a, P, sg, er, k: k >= 0 ? k : er.length ? 0 : -1, notes: a?.notes || {}, title: X.games.names(g), tab: t || (k >= 0 ? 'errores' : 'arbol'), lost: g.status === 'analizada' && !a, keep }, at);
+    const P = positions(g), sg = a ? signs(a.e, P.info) : null, er = sg ? sg.map((s, i) => BADS.includes(s.g) && P.info[i].t === g.color ? i : -1).filter(i => i >= 0) : [];
+    const n = ply == null ? 0 : ply + (t === 'errores' ? 1 : 0); let at = root; for (let i = 0; i < n && at.ch[0]; i++) at = at.ch[0]; return open({ kind: 'game', root, fen0: g.fen || null, side: g.color, g, a, P, sg, er, notes: a?.notes || {}, title: X.games.names(g), tab: t === 'partidas' ? t : 'arbol', lost: g.status === 'analizada' && !a, keep }, at);
   };
   let top0 = 0;
   /* Suma las variantes guardadas sin mover la línea de la partida */
@@ -77,12 +77,11 @@ export function initBoard(X) {
   function go(n, step) {
     S.cur = n; S.alt = 0; S.pv = null; for (let a = n; a; a = a.p) if (S.fold.delete(a) && S.named) names(a); const c = fenAt(n); S.c = c;
     if (step && n.p) board.play(n.u); else board.set(c.fen(), S.black, n.u || null);
-    if (S.sg) { const k = S.er.findIndex(i => onMain(n) && (i === n.ply || i + 1 === n.ply)); if (k >= 0 && !(S.k >= 0 && S.er[S.k] === n.ply)) S.k = S.er.includes(n.ply) ? S.er.indexOf(n.ply) : k; }
     board.shapes([...auto(n), ...(n.s || [])]); board.ask(c.isGameOver() ? null : onMove); draw(); look();
   }
   const onMain = n => n.g || !n.p;
-  /* En Errores: en rojo lo que jugaste, en verde lo mejor */
-  const auto = n => tab === 'errores' && S.sg && onMain(n) && S.er.includes(n.ply) ? ['R' + S.P.info[n.ply].u.slice(0, 4), ...(S.a.e[n.ply][1] ? ['G' + S.a.e[n.ply][1].slice(0, 4)] : [])] : [];
+  /* Tras un error: en rojo lo que se jugó, en verde lo mejor */
+  const auto = n => { if (!S.sg || !n.g) return []; const i = n.ply - 1; return BADS.includes(S.sg[i].g) && S.P.info[i].t === S.g.color ? ['R' + S.P.info[i].u.slice(0, 4), ...(S.a.e[i][1] ? ['G' + S.a.e[i][1].slice(0, 4)] : [])] : []; };
   ab.refresh = () => S && go(S.cur);
   async function onMove(f, t, drop) {
     const opts = S.c.moves({ verbose: true }).filter(m => m.from === f && m.to === t); let p = ''; if (!opts.length) return;
@@ -95,65 +94,73 @@ export function initBoard(X) {
   function other(d) { const n = S.cur; if (S.pv) return; if (n.ch.length > 1) { S.alt = (S.alt + d + n.ch.length) % n.ch.length; under(); return; } const L = n.p?.ch; if (L?.length > 1) go(L[(L.indexOf(n) + d + L.length) % L.length]); }
   /* Enseña en el tablero una línea que no está en la partida: la mejor o el castigo */
   function preview(v, i) {
-    if (i < 0) return go(S.cur); if (i >= v.us.length) return; S.pv = v; v.i = i; const c = new Chess(v.fen); for (const u of v.us.slice(0, i + 1)) c.move(mv(u)); board.set(c.fen(), S.black, v.us[i]); board.shapes([]); board.ask(null); live.stop(); paintPv(); under();
+    if (i < 0) return go(S.cur); if (i >= v.us.length) return; S.pv = v; v.i = i; const c = new Chess(v.fen); for (const u of v.us.slice(0, i + 1)) c.move(mv(u)); board.set(c.fen(), S.black, v.us[i]); board.shapes([]); board.ask(null); live.stop(); paintPv(); under(); barFor(c, null);
   }
   const paintPv = () => document.querySelectorAll('.pvm').forEach(b => b.classList.toggle('on', !!S?.pv && b.dataset.l === S.pv.id && +b.dataset.i === S.pv.i));
   /* Línea con jugadas que se pueden tocar */
-  function moves(id, fen, us, at) { const c = new Chess(fen), p0 = plyOf(fen), v = { id, fen, us: [], at }, o = el('span', { className: 'pvl' }); for (const u of us) { let m; try { m = c.move(mv(u)); } catch { break; } const i = v.us.length, p = p0 + i, b = el('button', { className: 'pvm', textContent: (p % 2 === 0 ? (p >> 1) + 1 + '. ' : i ? '' : (p >> 1) + 1 + '... ') + say(m.san), onclick: () => preview(v, i) }); b.dataset.l = id; b.dataset.i = i; v.us.push(u); o.append(b, ' '); } return o; }
+  function moves(id, fen, us, at, mark = '') { const c = new Chess(fen), p0 = plyOf(fen), v = { id, fen, us: [], at }, o = el('span', { className: 'pvl' }); for (const u of us) { let m; try { m = c.move(mv(u)); } catch { break; } const i = v.us.length, p = p0 + i, b = el('button', { className: 'pvm', textContent: (p % 2 === 0 ? (p >> 1) + 1 + '. ' : i ? '' : (p >> 1) + 1 + '... ') + say(m.san) + (i ? '' : mark), onclick: () => preview(v, i) }); b.dataset.l = id; b.dataset.i = i; v.us.push(u); o.append(b, ' '); } return o; }
 
   /* ---- pintar ---- */
   function draw() {
     if (!S) return; $('nfirst').disabled = $('nprev').disabled = !S.cur.p; $('nnext').disabled = $('nlast').disabled = !S.cur.ch.length; undoBtn();
     document.querySelectorAll('#ntabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); $('nmot').setAttribute('aria-pressed', onEng); 
-    $('ana').classList.toggle('inerr', tab === 'errores' && !!S.a); under(); actions(); if (S.kind === 'arbol') games(); else if (tab === 'errores') errs(); else if (tab === 'arbol') tree(); else explorer();
+    under(); actions(); if (S.kind === 'arbol') games(); else if (tab === 'arbol') tree(); else explorer(); const G = $('ngr'); G.hidden = !S.a || S.kind !== 'game'; if (!G.hidden) graph(G);
   }
   const noteOf = n => S.kind === 'game' && n.g ? S.notes[n.ply - 1] : null;
-  /* ---- debajo del tablero: otras líneas, comentario y valoración ---- */
-  let shown = null, noteT = null;
+  /* ---- debajo del tablero: jugada, valoración, error, mejor, comentario y símbolos ---- */
+  let shown = null, noteT = null, symOpen = false;
+  const evs = n => (n.n || []).map(x => EVS[x]).filter(Boolean).join(' '), signOf = n => (n.n || []).map(x => NAG[x] || '').join('') || (n.g && S.sg ? SIGN[S.sg[n.ply - 1].g] || '' : ''), full = n => num(n, true) + say(sanOf(n)) + signOf(n);
   function under() {
-    const n = S.cur, B = $('nu'); B.hidden = S.kind === 'arbol' || !!setup; if (B.hidden) return; const kids = n.ch.length > 1, L = kids ? n.ch : n.p?.ch.length > 1 ? n.p.ch : [], alts = $('nalt'); alts.hidden = !L.length || !!S.pv; const pv = $('npv'); pv.hidden = !S.pv;
+    const n = S.cur, B = $('nu'), kids = n.ch.length > 1; $('nb').classList.toggle('multi', kids && S.kind !== 'arbol' && !S.pv); B.hidden = S.kind === 'arbol'; if (B.hidden) { $('nsyb').hidden = true; return; } const L = kids ? n.ch : n.p?.ch.length > 1 ? n.p.ch : [], alts = $('nalt'); alts.hidden = !L.length || !!S.pv; alts.className = kids ? 'kids' : ''; const pv = $('npv'); pv.hidden = !S.pv;
     if (S.pv) pv.replaceChildren(el('span', { textContent: S.pv.id === 'best' ? 'Viendo la línea mejor' : 'Viendo el castigo' }), el('button', { textContent: 'Guardar como variante', onclick: keepPv }), el('button', { className: 'main', textContent: 'Volver', onclick: () => go(S.cur) }));
-    if (L.length) alts.replaceChildren(el('span', { className: 'soft', textContent: kids ? 'Sigue' : 'O bien' }), ...L.map((x, i) => { const b = el('button', { textContent: num(x, true) + say(sanOf(x)), onclick: () => go(x, x.p === S.cur) }); b.setAttribute('aria-pressed', kids ? i === S.alt : x === n); return b; }));
-    const marks = (n.n || []).filter(x => NAG[x]); $('nhd').replaceChildren(el('b', { textContent: n.p ? num(n, true) + say(sanOf(n)) : 'Inicio' }), ...(n.p ? [3, 1, 5, 6, 2, 4].map(x => { const b = el('button', { textContent: NAG[x], title: NAGW[x], ariaLabel: NAGW[x], onclick: () => { snap(); const h = marks.includes(x); n.n = [...(n.n || []).filter(z => !NAG[z]), ...(h ? [] : [x])]; if (!n.n.length) n.n = null; changed(); draw(); } }); b.className = 'ng' + x; b.setAttribute('aria-pressed', marks.includes(x)); return b; }) : []));
-    if (shown !== n) { endNote(); shown = n; $('ntx').value = n.c || ''; grow(); } $('ntx').placeholder = 'Escribe un comentario'; const o = autoText(n); $('nau').replaceChildren(...o); $('nau').hidden = !o.length;
+    if (L.length) alts.replaceChildren(el('span', { className: 'soft', textContent: kids ? 'Sigue' : 'O bien' }), ...L.map((x, i) => { const b = el('button', { textContent: full(x), onclick: () => go(x, x.p === S.cur) }); b.setAttribute('aria-pressed', kids ? i === S.alt : x === n); return b; }));
+    headLine(n); symbols(n);
+    if (shown !== n) { endNote(); shown = n; $('ntx').value = n.c || ''; grow(); $('nsc').scrollTop = 0; } $('ntx').placeholder = 'Escribe un comentario'; const o = info(n); $('nau').replaceChildren(...o); $('nau').hidden = !o.length; paintPv(); typeLine(n);
+  }
+  /* 21. Df3?! ±  −0,78 (+1,27 a +0,49)   ‹ (2/6) › */
+  function headLine(n) {
+    const o = [el('b', { className: 'nmv', textContent: n.p ? full(n) : 'Inicio' }), evs(n) ? el('span', { className: 'nev1', textContent: evs(n) }) : ''], i = n.ply - 1, main = S.sg && n.g;
+    if (main) { const A = S.a.e[i][0], B2 = S.a.e[i + 1][0], bad = BADS.includes(S.sg[i].g), me = S.P.info[i].t === S.g.color, mate = Math.abs(A) > 9000 || Math.abs(B2) > 9000; if (bad) o.push(mate ? '' : el('span', { className: 'num ' + (me ? 'nlo' : 'nga'), textContent: (me ? '−' : '+') + (Math.abs(A - B2) / 100).toFixed(2).replace('.', ',') }), el('span', { className: 'nab' }, '(', X.games.val(A, S.g.color), ' a ', X.games.val(B2, S.g.color), ')')); else o.push(el('span', { className: 'nab' }, X.games.val(B2, S.g.color))); }
+    o.push(el('span', { className: 'sp' }));
+    if (S.er?.length) { const T = S.er.length, at = onMain(n) ? S.er.indexOf(i) : -1, pl = onMain(n) ? n.ply : pathTo(n).filter(a => a.g).length, nx = S.er.findIndex(e => e + 1 > pl), pr = S.er.findLastIndex(e => e + 1 < pl), b = (t, k, l) => el('button', { textContent: t, disabled: k < 0, ariaLabel: l, title: l, onclick: () => go(nodeAt(S.er[k] + 1)) }); o.push(el('span', { className: 'nerr' }, b('‹', pr, 'Error anterior'), el('span', { className: 'num', title: 'Tus errores en esta partida', textContent: `(${at < 0 ? '–' : at + 1}/${T})` }), b('›', nx, 'Error siguiente'))); }
+    $('nsyb').hidden = !n.p; $('nsyb').setAttribute('aria-pressed', symOpen); $('nhd').replaceChildren(...o);
+  }
+  $('nsyb').onclick = () => { symOpen = !symOpen; under(); }; $('nmore').onclick = () => $('nmore').setAttribute('aria-pressed', $('ana').classList.toggle('more'));
+  const EVW = { 10: 'Igualdad', 13: 'Posición poco clara', 14: 'Ligera ventaja blanca', 15: 'Ligera ventaja negra', 16: 'Ventaja blanca', 17: 'Ventaja negra', 18: 'Ventaja decisiva blanca', 19: 'Ventaja decisiva negra' };
+  function symbols(n) {
+    const Y = $('nsy'); Y.hidden = !n.p; Y.classList.toggle('op', symOpen); if (!n.p) return;
+    const row = (L, M, W) => el('div', { className: 'nsr' }, ...L.map(x => { const on = !!n.n?.includes(x), b = el('button', { textContent: M[x], title: W[x], ariaLabel: W[x], className: 'ng' + x, onclick: () => { snap(); n.n = [...(n.n || []).filter(z => !M[z]), ...(on ? [] : [x])]; if (!n.n.length) n.n = null; changed(); draw(); } }); b.setAttribute('aria-pressed', on); return b; }));
+    Y.replaceChildren(row([3, 1, 5, 6, 2, 4], NAG, NAGW), row([10, 13, 14, 15, 16, 17, 18, 19], EVS, EVW));
   }
   const NAGW = { 1: 'Buena', 2: 'Mala', 3: 'Muy buena', 4: 'Muy mala', 5: 'Interesante', 6: 'Dudosa' };
   const grow = () => { const t = $('ntx'); t.style.height = 'auto'; t.style.height = Math.min(130, t.scrollHeight + 2) + 'px'; };
   const endNote = () => { if (U.at(-1)?.what === 'c') U.at(-1).what = null; };
   $('ntx').oninput = e => { const n = shown; if (!S || !n) return; snap('c'); n.c = e.target.value.replace(/[{}]/g, ''); grow(); changed(); clearTimeout(noteT); noteT = setTimeout(() => { if (S && tab === 'arbol') tree(); }, 500); };
   $('ntx').onblur = endNote; $('ntx').onkeydown = e => { if (e.key === 'Escape') e.target.blur(); };
-  function keepPv() { const v = S.pv; snap(); let a = nodeAt(v.id === 'best' ? v.at : v.at + 1); for (const u of v.us.slice(0, v.i + 1)) a = addMove(a, u, S.fen0 || ''); S.named = false; changed(); tab = 'arbol'; go(a); toast('Guardada como variante'); }
+  function keepPv() { const v = S.pv; snap(); let a = nodeAt(v.at); for (const u of v.us.slice(0, v.i + 1)) a = addMove(a, u, S.fen0 || ''); S.named = false; changed(); tab = 'arbol'; go(a); toast('Guardada como variante'); }
   /* Lo que dicen el análisis o Claude de la jugada actual */
-  function autoText(n) {
-    if (tab === 'errores' || !S.sg || !n.g) return []; const i = n.ply - 1, q = S.sg[i].g, cl = noteOf(n); if (!BADS.includes(q)) return cl ? [el('p', {}, cl)] : [];
-    const me = S.P.info[i].t === S.g.color, A = S.a.e[i][0], B = S.a.e[i + 1][0]; return [el('p', {}, el('b', { className: 's' + q, textContent: (me ? '' : 'Fallo del rival. ') + say(S.P.info[i].san) + SIGN[q] + ' ' }), '(', X.games.val(A, S.g.color), ' a ', X.games.val(B, S.g.color), ') ', me ? textOf(i) : ''), el('p', {}, el('b', { textContent: 'Mejor: ' }), lineAt('best', i, 6)), ...(!me && S.a.e[i + 1][1] ? [el('p', {}, el('b', { textContent: 'Castigo: ' }), lineAt('ref', i, 4))] : [])];
+  function info(n) {
+    if (S.kind === 'game' && !S.a) return S.run || S.lost ? [el('p', { textContent: S.run || 'No se ha podido cargar el análisis. Comprueba la conexión.' }), S.run ? el('button', { textContent: 'Parar', onclick: X.games.halt }) : '', S.run && isPhone ? el('p', { className: 'soft', textContent: 'No cambies de app ni bloquees el móvil hasta que termine.' }) : ''] : [];
+    if (!S.sg || !n.g) return []; const i = n.ply - 1, q = S.sg[i].g, cl = noteOf(n); if (!BADS.includes(q)) return cl ? [el('p', {}, cl)] : [];
+    const me = S.P.info[i].t === S.g.color, t = me ? textOf(i) : cl; return [el('p', { className: 'nln' }, el('b', { textContent: me ? 'Error: ' : 'Fallo del rival: ' }), lineAt('ref', i, isPhone ? 5 : 7)), el('p', { className: 'nln' }, el('b', { textContent: 'Mejor: ' }), lineAt('best', i, isPhone ? 5 : 7)), ...(t ? [el('p', { className: 'nwhy' }, t)] : [])];
   }
-  const lineAt = (id, i, k) => { const best_ = id === 'best', o = moves(id, S.P.fens[best_ ? i : i + 1], (best_ ? best(i) : after(i)).slice(0, k), i); return o; };
+  /* Tipo de error, entrenarlo y qué pensaste */
+  let tyFor = null;
+  function typeLine(n) {
+    const B = $('nty'), i = n.ply - 1, x = S.sg && n.g ? S.g.errors?.find(z => z.p === i) : null; B.hidden = !x; if (!x) { tyFor = null; return B.replaceChildren(); } const g = S.g, Y = X.types, t = Y.of(x); if (tyFor === x && B.contains(document.activeElement)) return; tyFor = x;
+    const ta = el('textarea', { rows: 1, value: x.nt || '', placeholder: 'Qué pensaste, por qué no lo viste', ariaLabel: 'Qué pensé' }); let tm; const fit2 = () => { ta.style.height = 'auto'; ta.style.height = Math.min(110, ta.scrollHeight + 2) + 'px'; }, save = () => { clearTimeout(tm); if ((x.nt || '') === ta.value.trim()) return; if (ta.value.trim()) x.nt = ta.value.trim(); else delete x.nt; $('nsaved').textContent = 'Guardando…'; Y.store(g).then(() => { $('nsaved').textContent = 'Guardado'; }).catch(() => { $('nsaved').textContent = 'Sin guardar'; }); }; ta.oninput = () => { fit2(); clearTimeout(tm); tm = setTimeout(save, 900); }; ta.onblur = save; ta.onkeydown = e => { if (e.key === 'Escape') ta.blur(); };
+    B.replaceChildren(el('div', { className: 'ety' }, el('span', { className: 'soft', textContent: 'Tipo' }), el('button', { className: 'tyb', title: `${Y.get(t).d} (${Y.who(x)})`, onclick: async () => { const s = S, v = await Y.choose('¿Qué tipo de error es?', t); if (!v || v === t) return S === s && draw(); const was = [x.y, x.by]; if (await Y.set([[g, x]], v)) { ab.pushUndo(async () => { [x.y, x.by] = was; if (!x.by) delete x.by; await Y.store(g); }); toast('Cambiado a ' + Y.name(v)); } if (S === s) draw(); } }, Y.name(t), el('span', { textContent: ' ▾' })), t !== 'x' ? el('button', { className: 'tyb', textContent: 'Entrenar', onclick: () => Y.train(t) }) : ''), ta); requestAnimationFrame(fit2);
+  }
+  const lineAt = (id, i, k) => moves(id, S.P.fens[i], (id === 'best' ? best(i) : [S.P.info[i].u, ...after(i)]).slice(0, k), i, id === 'ref' ? SIGN[S.sg[i].g] || '' : '');
   const sp = x => (x || '').split(' ').filter(Boolean), best = i => sp(S.a.pv?.[i] || S.a.e[i][1]), after = i => sp(S.a.pv?.[i + 1] || S.a.e[i + 1][1]);
   const line = (fen, us) => { const c = new Chess(fen), o = []; try { for (const u of us) o.push(c.move(mv(u)).san); } catch {} return seq(o, plyOf(fen)); };
   const textOf = i => { if (S.notes[i]) return S.notes[i]; try { return explain({ fen: S.P.fens[i], u: S.P.info[i].u, best: best(i), ref: after(i), a: S.a.e[i][0], b: S.a.e[i + 1][0], missed: i && S.sg[i - 1].d >= 10 }).txt; } catch (e) { console.error(e); return ''; } };
-  /* ---- errores de la partida ---- */
-  const goErr = k => { S.k = k; tab = 'errores'; go(nodeAt(S.er[k])); };
-  function errs() {
-    const { g, a, er, P, sg } = S, T = $('nt'), y0 = T.scrollTop; if (S.kind !== 'game') return;
-    if (!a) { T.replaceChildren(el('p', { textContent: S.run || (S.lost ? 'No se ha podido cargar el análisis. Comprueba la conexión.' : 'Pendiente de analizar.') }), ...(S.lost ? [] : [S.run ? el('button', { textContent: 'Parar', onclick: X.games.halt }) : el('button', { className: 'main', textContent: 'Analizar', onclick: analizar })]), ...(isPhone && !S.lost ? [el('p', { className: 'soft', textContent: 'No cambies de app ni bloquees el móvil hasta que termine.' })] : [])); return; }
-    const o = []; if (!er.length) o.push(el('p', { textContent: 'No tienes jugadas dudosas ni malas en esta partida.' }));
-    else {
-      const k = S.k, i = er[k], q = sg[i].g, A = a.e[i][0], B = a.e[i + 1][0], mate = Math.abs(A) > 9000 || Math.abs(B) > 9000, x = g.errors?.find(z => z.p === i), Y = X.types, t = x && Y.of(x), nm = p => seq([P.info[p].san], p) + SIGN[sg[p].g], blk = (h, ...c) => el('section', { className: 'eb' }, el('h3', {}, h), ...c);
-      const pick = el('button', { className: 'erp q' + q, ariaLabel: `Error ${k + 1} de ${er.length}: ${nm(i)}. Elegir otro`, onclick: () => { let d; const L = er.map((p, j) => { const z = g.errors?.find(e => e.p === p), b = el('button', { type: 'button', className: 'mi', onclick: e => e.target.closest('dialog').end(j) }, el('b', { className: 'erk q' + sg[p].g, textContent: nm(p) }), z ? Y.name(Y.of(z)) : ''); return b; }); sheet('Errores de la partida', L).then(j => { if (j != null) goErr(j); }); } }, nm(i), el('span', { textContent: `${k + 1} de ${er.length} ▾` }));
-      o.push(el('div', { className: 'ern' }, el('button', { textContent: '‹', ariaLabel: 'Error anterior', disabled: k <= 0, onclick: () => goErr(k - 1) }), pick, el('button', { textContent: '›', ariaLabel: 'Error siguiente', disabled: k >= er.length - 1, onclick: () => goErr(k + 1) })));
-      if (x) o.push(blk('Tipo', el('div', { className: 'ety' }, el('button', { className: 'tyb', title: Y.get(t).d, onclick: async () => { const s = S, v = await Y.choose('¿Qué tipo de error es?', t); if (!v || v === t) return S === s && draw(); const was = [x.y, x.by]; if (await Y.set([[g, x]], v)) { ab.pushUndo(async () => { [x.y, x.by] = was; if (!x.by) delete x.by; await Y.store(g); }); toast('Cambiado a ' + Y.name(v)); } if (S === s) draw(); } }, Y.name(t), el('span', { textContent: ' ▾' })), el('span', { className: 'soft', textContent: Y.who(x) }), t !== 'x' ? el('button', { className: 'tyb', textContent: 'Entrenar', onclick: () => Y.train(t) }) : '')));
-      o.push(blk('Causa', el('p', {}, el('b', {}, mate ? '' : `Pierdes ${(Math.abs(A - B) / 100).toFixed(2).replace('.', ',')} `, '(', X.games.val(A, g.color), ' a ', X.games.val(B, g.color), '). '), textOf(i)), after(i).length ? el('p', {}, el('span', { className: 'soft', textContent: 'Te castigan con ' }), lineAt('ref', i, 5)) : ''), blk('Mejor', el('p', {}, lineAt('best', i, 7))));
-      if (x) { const ta = el('textarea', { rows: 1, value: x.nt || '', placeholder: 'Qué pensaste, por qué no lo viste' }); let tm; const fit2 = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; }, save = () => { clearTimeout(tm); if ((x.nt || '') === ta.value.trim()) return; if (ta.value.trim()) x.nt = ta.value.trim(); else delete x.nt; $('nsaved').textContent = 'Guardando…'; Y.store(g).then(() => { $('nsaved').textContent = 'Guardado'; }).catch(() => { $('nsaved').textContent = 'Sin guardar'; }); }; ta.oninput = () => { fit2(); clearTimeout(tm); tm = setTimeout(save, 900); }; ta.onblur = save; ta.onkeydown = e => { if (e.key === 'Escape') ta.blur(); }; o.push(blk('Qué pensé', ta)); requestAnimationFrame(fit2); }
-    }
-    const G = el('div', { id: 'gg' }); graph(G); o.push(G); T.replaceChildren(...o); T.scrollTop = S.k === S.kk ? y0 : 0; S.kk = S.k; paintPv();
-  }
   function graph(G) {
     const e = S.a.e, n = e.length - 1, y = i => (100 - win(e[i][0])) * .8, pts = e.map((_, i) => `${i / n * 300},${y(i).toFixed(1)}`).join(' '), tk = [], at = onMain(S.cur) ? S.cur.ply : -1; for (let k = 5; 2 * k <= n; k += 5) tk.push(k);
     G.innerHTML = `<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Valoración a lo largo de la partida"><rect width="300" height="80" fill="var(--gk)"/><polygon points="0,80 ${pts} 300,80" fill="var(--gw)"/><line x1="0" x2="300" y1="40" y2="40" stroke="var(--soft)" stroke-width="1" vector-effect="non-scaling-stroke"/>${S.er.map(i => { const q = S.sg[i].g; return `<line x1="${(i + 1) / n * 300}" x2="${(i + 1) / n * 300}" y1="0" y2="80" stroke="${q === 6 ? '#d98200' : 'var(--hit)'}" stroke-width="${q === 4 ? 3 : 2}" vector-effect="non-scaling-stroke"/>`; }).join('')}${at < 0 ? '' : `<line x1="${at / n * 300}" x2="${at / n * 300}" y1="0" y2="80" stroke="#2f7de1" stroke-width="2" vector-effect="non-scaling-stroke"/>`}</svg><div class="tk">${tk.map(k => `<i class="${k % 10 ? '' : 'm'}" style="left:${2 * k / n * 100}%">${k % 10 ? '' : k}</i>`).join('')}</div>`;
     G.firstChild.onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); go(nodeAt(Math.round((ev.clientX - r.left) / r.width * n))); };
   }
-  async function analizar() { const g = S.g, s = S; tab = 'errores'; s.run = 'Analizando…'; draw(); const n = await X.games.run([g], t => { if (S !== s) return; s.run = t; const p = $('nt').firstChild; if (tab === 'errores' && p) p.textContent = t; }); s.run = ''; if (S !== s) return; if (n) { await flushSave(); ab.game(g, null, 'errores').then(() => S.er?.length && goErr(0)); } else draw(); }
+  async function analizar() { const g = S.g, s = S; tab = 'arbol'; s.run = 'Analizando…'; draw(); const n = await X.games.run([g], t => { if (S !== s) return; s.run = t; const p = $('nau').firstChild; if (p) p.textContent = t; }); s.run = ''; if (S !== s) return; if (n) { await flushSave(); ab.game(g, null).then(() => S.er?.length && go(nodeAt(S.er[0] + 1))); } else draw(); }
   const sanOf = n => n.san ||= (() => { const c = fenAt(n.p); return c.move(mv(n.u)).san; })();
   /* Da nombre a todas las jugadas de una vez, sin recalcular la partida en cada una */
 function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START), run = n => { for (const x of n.ch) { if (x.san && S.fold.has(x)) continue; const m = c.move(mv(x.u)); x.san = m.san; if (!S.fold.has(x)) run(x); c.undo(); } }; run(from || S.root); S.named = true; }
@@ -165,7 +172,7 @@ function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START)
   function tree() {
     if (!S.named) names(); const T = $('nt'), seen = new Map(), cur = S.cur; walk(S.root, n => { if (n.p) seen.set(n.k, (seen.get(n.k) || 0) + 1); });
     const tok = (n, first) => {
-      if (!n.san) sanOf(n); const q = n.g && S.sg ? S.sg[n.ply - 1].g : 0, nag = (n.n || []).map(x => NAG[x] || '').join('') || SIGN[q] || '', b = el('button', { className: 'mvb' + (n === cur ? ' on' : '') + (n.g ? ' gm' : '') + (S.kind !== 'cap' && X.games.inBook(S.side, n.p.k, n.u) ? ' rp' : '') + (q ? ' s' + q : /\?/.test(nag) && !/!/.test(nag) ? ' bad' : ''), textContent: num(n, first) + say(n.san) + nag, onclick: () => go(n) }); if (seen.get(n.k) > 1) { b.title = 'A esta posición se llega por otro camino'; b.append(el('i', { className: 'tr2', textContent: '⇄' })); }
+      if (!n.san) sanOf(n); const q = n.g && S.sg ? S.sg[n.ply - 1].g : 0, nag = signOf(n), own = !!nag && !q && ({ '!': 1, '!!': 1, '?': 2, '??': 4, '?!': 6 })[nag] || 0, c9 = q || own, riv = S.kind === 'game' && n.g ? S.P?.info[n.ply - 1].t !== S.g.color : !!own && n.t === S.side, ev9 = evs(n), b = el('button', { className: 'mvb' + (n === cur ? ' on' : '') + (n.g ? ' gm' : '') + (S.kind !== 'cap' && X.games.inBook(S.side, n.p.k, n.u) ? ' rp' : '') + (c9 ? ` s${c9}${riv ? ' rv' : ''}` : ''), textContent: num(n, first) + say(n.san) + nag + (ev9 ? ' ' + ev9 : ''), onclick: () => go(n) }); if (seen.get(n.k) > 1) { b.title = 'A esta posición se llega por otro camino'; b.append(el('i', { className: 'tr2', textContent: '⇄' })); }
       const o = [b]; if (n.n?.includes(CRIT)) o.push(el('span', { className: 'cr', textContent: '★', title: 'Línea crítica' })); if (n.c) o.push(el('span', { className: 'cmt', textContent: n.c })); const cl = noteOf(n); if (cl) o.push(el('span', { className: 'cmt cl', textContent: cl })); return { o, br: !!(n.c || cl) };
     };
     const run = (n, box, first) => {
@@ -203,23 +210,29 @@ function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START)
       }
       if (!all) o.push(el('button', { className: 'fc', textContent: `${e.next.length - 8} jugadas más`, onclick: () => { S.more.add(n); games(); } })); return o;
     };
-    const L = rows(S.root, 0); T.replaceChildren(el('div', { className: 'ahd' }, el('div', { className: 'atop' }, el('div', { className: 'seg' }, c2('w'), c2('b')), ks), el('div', { className: 'xh' }, el('span', {}, el('b', { textContent: `${r.n.toLocaleString('es')} ${r.n === 1 ? 'partida' : 'partidas'}` }), r.res ? `, ${pc(r.pts / r.res)} de los puntos` : ''), r.n ? el('button', { textContent: 'Ver partidas', onclick: () => seeGames(S.side, S.knd) }) : '')), ...(L.length ? [el('div', { className: 'xr ar1 soft' }, el('span'), el('span', { textContent: 'Jugada' }), el('span', { textContent: 'N.º' }), el('span', { textContent: 'Puntos' }), el('span')), ...L] : [el('p', { className: 'soft', textContent: 'Ninguna partida tuya pasa por esta posición.' })]));
+    const L = rows(S.root, 0); T.replaceChildren(el('div', { className: 'ahd' }, el('div', { className: 'atop' }, el('div', { className: 'seg' }, c2('w'), c2('b')), ks), el('div', { className: 'xh' }, el('span', {}, el('b', { textContent: `${r.n.toLocaleString('es', { useGrouping: 'always' })} ${r.n === 1 ? 'partida' : 'partidas'}` }), r.res ? `, ${pc(r.pts / r.res)} de los puntos` : ''), r.n ? el('button', { textContent: 'Ver partidas', onclick: () => seeGames(S.side, S.knd) }) : '')), ...(L.length ? [el('div', { className: 'xr ar1 soft' }, el('span'), el('span', { textContent: 'Jugada' }), el('span', { textContent: 'N.º' }), el('span', { textContent: 'Puntos' }), el('span')), ...L] : [el('p', { className: 'soft', textContent: 'Ninguna partida tuya pasa por esta posición.' })]));
     T.scrollTop = y0; const on = T.querySelector('.ar1.on'); if (on && S.cur !== S.seen) { const y = on.offsetTop - T.offsetTop; if (y < T.scrollTop + 90 || y > T.scrollTop + T.clientHeight - 40) T.scrollTop = y - T.clientHeight / 2; } S.seen = S.cur;
   }
 
   /* ---- motor ---- */
+  /* Barra de valoración: la guardada; si no hay, el motor calcula solo esta posición sin enseñar líneas */
+  const EV0 = new Map();
+  function barFor(c, n) {
+    if (S.kind === 'arbol') return; const over = c.isGameOver(), fen = c.fen(), kn = over ? (c.isCheckmate() ? (c.turn() === 'w' ? -10000 : 10000) : 0) : n && S.a && n.ply === pathTo(n).filter(a => a.g).length ? S.a.e[n.ply]?.[0] : (n && X.evals().get(n.k)?.cp) ?? EV0.get(fen); if (kn != null) { evb(kn); return true; } evb(null); if (onEng && n) return false; live.look(fen, (L, d, end) => { if (!S || (onEng && n)) return; if (d >= 10 || end) evb(L[0].cp); if (end) { if (EV0.size > 500) EV0.clear(); EV0.set(fen, L[0].cp); } }, isPhone ? 12 : 14).catch(() => {}); return false;
+  }
+  function evb(cp) { const E = $('nev'), w = cp == null ? 50 : cp > 9000 ? 100 : cp < -9000 ? 0 : win(cp), t = cp == null ? '' : Math.abs(cp) > 9000 ? evalText(cp).replace(/mate en /, 'M').replace('mate', '#') : Math.abs(cp) >= 1000 ? String(Math.round(Math.abs(cp) / 100)) : (Math.abs(cp) / 100).toFixed(1).replace('.', ','); E.className = (S.black ? 'blk' : '') + (cp == null ? ' na' : cp >= 0 ? ' ww' : ' bb'); E.firstElementChild.style.height = w + '%'; E.lastElementChild.textContent = t; E.title = cp == null ? 'Calculando' : `${evalText(cp)}, ${evalWord(cp)}`; }
   function look() {
-    clearTimeout(idle); if (!onEng || S.pv) return; const n = S.cur, fen = S.c.fen(); if (S.c.isGameOver()) { live.stop(); $('neng').replaceChildren(el('p', { className: 'soft', textContent: S.c.isCheckmate() ? 'Jaque mate.' : 'Tablas.' })); bar(S.c.isCheckmate() ? (S.c.turn() === 'w' ? -10000 : 10000) : 0); return; }
+    clearTimeout(idle); if (S.pv) return; if (S.kind !== 'arbol') { live.stop(); barFor(S.c, S.cur); } if (!onEng) return; const n = S.cur, fen = S.c.fen(); if (S.c.isGameOver()) { live.stop(); $('neng').replaceChildren(el('p', { className: 'soft', textContent: S.c.isCheckmate() ? 'Jaque mate.' : 'Tablas.' })); bar(S.c.isCheckmate() ? (S.c.turn() === 'w' ? -10000 : 10000) : 0); return; }
     live.look(fen, (L, d, end) => {
-      if (!S || S.cur !== n || !onEng) return; bar(L[0].cp); const p0 = plyOf(fen);
+      if (!S || S.cur !== n || !onEng) return; bar(L[0].cp); if (d >= 8) evb(L[0].cp); const p0 = plyOf(fen);
       $('neng').replaceChildren(...L.map((x, i) => { const c = new Chess(fen), s = []; try { for (const u of x.pv.slice(0, 10)) s.push(c.move(mv(u)).san); } catch {} return el('div', { className: 'el1' }, el('button', { className: 'ep', onclick: () => play(x.pv[0]) }, val(x.cp), el('span', { textContent: seq(s, p0) })), el('button', { className: 'ea', textContent: '+', title: 'Añadir esta línea', ariaLabel: 'Añadir esta línea', onclick: () => { snap(); let a = n, k = 0; for (const u of x.pv.slice(0, 10)) { if (!a.ch.some(c => c.u === u)) k++; a = addMove(a, u, S.fen0 || ''); } if (k) changed(); go(n); toast(k ? 'Línea añadida' : 'Ya la tenías'); } })); }));
       $('nd').textContent = 'prof. ' + d; if (d >= 16 && (end || d >= 20)) { const old = X.evals().get(n.k); if (!old || old.d < d) { const e = { cp: L[0].cp, d, best: L[0].pv[0] }; X.evals().set(n.k, e); if (end || !old) D.saveEvals(new Map([[n.k, e]])).catch(() => {}); } }
     }, isPhone ? 20 : 24).catch(e => { $('neng').textContent = e.message; });
     idle = setTimeout(() => { if (onEng) toggle(false); }, isPhone ? 12e4 : 9e5);
   }
   function bar(cp) { const w = cp > 9000 ? 100 : cp < -9000 ? 0 : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1); $('nbar').firstElementChild.style.width = w + '%'; }
-  function toggle(v) { onEng = v; $('nmw').hidden = !v; $('nmot').setAttribute('aria-pressed', v); if (v) { $('neng').replaceChildren(el('p', { className: 'soft', textContent: 'Pensando…' })); look(); } else { live.stop(); clearTimeout(idle); } }
-  const stopEngine = () => { if (onEng) toggle(false); };
+  function toggle(v) { onEng = v; $('nmw').hidden = !v; $('nmot').setAttribute('aria-pressed', v); if (v) { $('neng').replaceChildren(el('p', { className: 'soft', textContent: 'Pensando…' })); look(); } else { live.stop(); clearTimeout(idle); if (S && !S.pv && S.c) barFor(S.c, S.cur); } }
+  const stopEngine = () => { if (onEng) toggle(false); live.stop(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && S) { if (isPhone) stopEngine(); flushSave(); } });
 
   function shape(f, t) { snap(); const n = S.cur, c = f === t ? 'G' + f : 'G' + f + t; n.s = n.s?.includes(c) ? n.s.filter(x => x !== c) : [...(n.s || []), c]; board.shapes([...auto(n), ...n.s]); if (S.kind === 'arbol' || S.kind === 'libre') return; changed(); }
@@ -228,9 +241,9 @@ function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START)
   /* ---- acciones, siempre a la vista ---- */
   function actions() {
     const n = S.cur, k = S.kind, v = n.p && !n.g, main = v && n.p.ch[0] === n, B = (t, f, c = '') => el('button', { textContent: t, className: c, onclick: f }), o = [];
-    if (k === 'game' && S.g.status !== 'analizada' && !S.run && tab !== 'errores') o.push(B('Analizar', analizar, 'main')); if (k === 'cap') o.push(B('Entrenar', async () => { const id = S.ch.id; await flushSave(); ab.leave(); X.trainScope('c:' + id); }));
+    if (k === 'game' && S.g.status !== 'analizada' && !S.run) o.push(B('Analizar', analizar, 'main')); if (k === 'cap') o.push(B('Entrenar', async () => { const id = S.ch.id; await flushSave(); ab.leave(); X.trainScope('c:' + id); }));
     if (k !== 'cap') o.push(B('Añadir al repertorio', () => n.p ? X.book.addLine(pathTo(n).map(a => a.u), S.fen0, S.side, n.k) : toast('Avanza hasta la jugada que quieras guardar.'))); if (k !== 'arbol') o.push(B('Exportar PGN', pgn));
-    if (k === 'arbol' || k === 'libre') o.push(B('Colocar piezas', place)); if ((k === 'arbol' && (n.p || S.fen0)) || (k === 'libre' && n.p)) o.push(B(k === 'arbol' ? 'Al principio' : 'Empezar de cero', () => { if (k === 'arbol' && !S.fen0) return go(S.root); const b = back; (k === 'arbol' ? ab.tree({ col: S.side }) : ab.free()).then(() => { back = b; }); }));
+    if (k === 'arbol' || k === 'libre') { if ((k === 'arbol' && (n.p || S.fen0)) || (k === 'libre' && n.p)) o.push(B(k === 'arbol' ? 'Al principio' : 'Empezar de cero', () => { if (k === 'arbol' && !S.fen0) return go(S.root); const b = back; (k === 'arbol' ? ab.tree({ col: S.side }) : ab.free()).then(() => { back = b; }); })); }
     if (k === 'cap' && n.p) { const c = isCrit(S.ch, tip(n)); o.push(B(c ? '★ Crítica' : '☆ Crítica', () => { const l = tip(n); snap(); setCrit(S.ch, l, !c); changed(); draw(); toast(c ? 'Ya no es crítica' : 'Línea marcada como crítica'); })); }
     if (v && k !== 'arbol') { if (!main && !n.p.ch[0].g) o.push(B('Hacer principal', () => { snap(); for (let a = n; a.p && !a.p.ch[0].g; a = a.p) a.p.ch = [a, ...a.p.ch.filter(x => x !== a)]; changed(); draw(); })); if (!main) o.push(B('Subir', () => { const L = n.p.ch, i = L.indexOf(n); if (i > (L[0].g ? 1 : 0)) { snap(); [L[i - 1], L[i]] = [L[i], L[i - 1]]; changed(); draw(); } })); o.push(B('Cortar desde aquí', del, 'err')); } else if (n.g && k === 'game' && S.g.kind === 'lenta' && n.ply > 1) o.push(B('Cortar desde aquí', cutGame, 'err'));
     $('nact').replaceChildren(...o);
@@ -247,19 +260,9 @@ function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START)
   }
   const tip = n => { while (n.ch.length) n = n.t === S.side ? answers(n).main || n.ch[0] : n.ch[0]; return n; };
 
-  /* ---- colocar piezas ---- */
-  function place() {
-    const map = {}; for (const r of S.c.board()) for (const p of r) if (p) map[p.square] = p.color === 'w' ? p.type.toUpperCase() : p.type; setup = { map, pick: 'P', turn: S.c.turn() };
-    live.stop(); const fen = () => { let o = ''; for (let r = 8; r; r--) { let e = 0; for (const f of 'abcdefgh') { const p = map[f + r]; if (p) { if (e) o += e; e = 0; o += p; } else e++; } if (e) o += e; if (r > 1) o += '/'; } const K = map.e1 === 'K', k = map.e8 === 'k', cs = (K && map.h1 === 'R' ? 'K' : '') + (K && map.a1 === 'R' ? 'Q' : '') + (k && map.h8 === 'r' ? 'k' : '') + (k && map.a8 === 'r' ? 'q' : ''); return `${o} ${setup.turn} ${cs || '-'} - 0 1`; };
-    const paint = () => board.raw(map, S.black), pal = el('div', { className: 'pal' }), sync = () => pal.replaceChildren(...[...'KQRBNPkqrbnp', 'x'].map(p => { const b = el('button', { type: 'button', ariaLabel: p === 'x' ? 'Borrar' : p, onclick: () => { setup.pick = p; sync(); } }); if (p === 'x') b.textContent = '×'; else b.innerHTML = board.icon(p); b.setAttribute('aria-pressed', setup.pick === p); return b; }));
-    sync(); paint(); board.tap(s => { if (setup.pick === 'x' || map[s] === setup.pick) delete map[s]; else map[s] = setup.pick; paint(); });
-    const tsel = el('select', { ariaLabel: 'Turno', onchange: e => { setup.turn = e.target.value; } }, el('option', { value: 'w', textContent: 'Juegan blancas' }), el('option', { value: 'b', textContent: 'Juegan negras' })); tsel.value = setup.turn; const err = el('p', { className: 'err' });
-    $('nu').hidden = true; $('nact').replaceChildren(); $('nt').replaceChildren(pal, el('div', { className: 'act' }, tsel, el('button', { textContent: 'Vaciar', onclick: () => { for (const k in map) delete map[k]; paint(); } }), el('button', { textContent: 'Listo', className: 'main', onclick: async () => { const f = fen(); try { new Chess(f); } catch { err.textContent = 'Falta algún rey o hay peones en la primera o última fila.'; return; } const b = back; setup = null; board.tap(null); await ab.free({ fen: f, tab: 'partidas', title: 'Posición' }); back = b; } }), el('button', { textContent: 'Cancelar', onclick: () => { setup = null; board.tap(null); go(S.cur); } })), err);
-  }
-
-  for (const k in step) $('n' + k).onclick = () => S && !setup && step[k]();
-  $('nback').onclick = () => { board.tap(null); ab.close(); }; $('nmot').onclick = () => toggle(!onEng); $('nundo').onclick = undo; $('ntit').onclick = async () => { const g = S?.g; if (!g) return; await flushSave(); const v = await X.games.edit(g); if (v === 'gone') { S.dirty = false; ab.close(); } if (v?.undo) { ab.pushUndo(v.undo); label(); draw(); } if (v === 'open') ab.game(g, onMain(S.cur) ? S.cur.ply : 0, tab); if (v === 'run') { S.a = null; S.sg = null; S.er = []; analizar(); } }; $('nflip').onclick = () => { S.black = !S.black; go(S.cur); };
-  document.querySelectorAll('#ntabs button').forEach(b => b.onclick = () => { if (setup) { setup = null; board.tap(null); } tab = b.dataset.t; if (tab === 'errores' && S.er?.length) goErr(Math.max(0, S.k)); else go(S.cur); });
-  document.addEventListener('keydown', e => { if (!S || $('ana').hidden || setup || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); } if (e.key === 'Escape' && S.pv) return go(S.cur); const f = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key]; if (f) { e.preventDefault(); step[f](); } if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && S.kind !== 'arbol') { e.preventDefault(); other(e.key === 'ArrowDown' ? 1 : -1); } });
+  for (const k in step) $('n' + k).onclick = () => S && step[k]();
+  $('nback').onclick = () => { ab.close(); }; $('nmot').onclick = () => toggle(!onEng); $('nundo').onclick = undo; $('ntit').onclick = async () => { const g = S?.g; if (!g) return; await flushSave(); const v = await X.games.edit(g); if (v === 'gone') { S.dirty = false; ab.close(); } if (v?.undo) { ab.pushUndo(v.undo); label(); draw(); } if (v === 'open') ab.game(g, onMain(S.cur) ? S.cur.ply : 0, tab); if (v === 'run') { S.a = null; S.sg = null; S.er = []; analizar(); } }; $('nflip').onclick = () => { S.black = !S.black; go(S.cur); };
+  document.querySelectorAll('#ntabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; go(S.cur); });
+  document.addEventListener('keydown', e => { if (!S || $('ana').hidden || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); } if (e.key === 'Escape' && S.pv) return go(S.cur); const f = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key]; if (f) { e.preventDefault(); step[f](); } if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && S.kind !== 'arbol') { e.preventDefault(); other(e.key === 'ArrowDown' ? 1 : -1); } });
   return ab;
 }

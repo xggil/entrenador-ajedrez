@@ -1,6 +1,6 @@
 // Trae partidas de estudios de Lichess, de Lichess y de chess.com, y las deja todas con el mismo formato.
-import { Chess } from './chess.js?v=21';
-import { START, compact } from './core.js?v=21';
+import { Chess } from './chess.js?v=22';
+import { START, compact } from './core.js?v=22';
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
 const clk = s => { const m = s.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/); return m ? +m[1] * 3600 + +m[2] * 60 + Math.round(+m[3]) : null; };
 
@@ -22,6 +22,8 @@ export function splitPgn(t) {
   });
 }
 export const withNotes = (body, fen) => { try { const t = compact(body, fen).text; return /[({$]/.test(t) ? t : null; } catch { return null; } };
+/* «3», «3.1» o «Ronda 3» -> «3» */
+export const roundOf = r => { const m = String(r || '').match(/\d+/); return m && +m[0] > 0 && +m[0] < 100 ? String(+m[0]) : null; };
 const num = x => +x || null, res = r => /^(1-0|0-1|1\/2-1\/2)$/.test(r || '') ? r : null;
 
 /* Partidas lentas: un capítulo por partida. Tu bando es el del nombre que más se repite en el estudio */
@@ -39,7 +41,7 @@ export function fromStudy(pgn) {
     let m; try { m = mainline(body, h.FEN); } catch { continue; } if (m.moves.length < 10) continue;
     const pw = pts(w), pb = pts(b), color = pw === pb ? (h.Orientation === 'black' ? 'b' : 'w') : pw > pb ? 'w' : 'b';
     const d = (h.Date || '').match(/^(\d{4})\.(\d\d)\.(\d\d)$/);
-    out.push({ id: 's:' + url[2], source: 'estudio', kind: 'lenta', played_at: d ? `${d[1]}-${d[2]}-${d[3]}T12:00:00Z` : null, white: w || (color === 'w' ? 'Yo' : 'Rival'), black: b || (color === 'b' ? 'Yo' : 'Rival'), white_elo: num(h.WhiteElo), black_elo: num(h.BlackElo), color, result: res(h.Result), tc: h.TimeControl || null, event: h.Event && !h.Event.startsWith(h.StudyName + ':') ? h.Event : h.StudyName, opening: h.Opening && h.Opening !== '?' ? h.Opening : null, url: `https://lichess.org/study/${url[1]}/${url[2]}`, fen: h.FEN || null, moves: m.moves.join(' '), clocks: m.clocks, mt: withNotes(body, h.FEN) });
+    out.push({ id: 's:' + url[2], source: 'estudio', kind: 'lenta', played_at: d ? `${d[1]}-${d[2]}-${d[3]}T12:00:00Z` : null, white: w || (color === 'w' ? 'Yo' : 'Rival'), black: b || (color === 'b' ? 'Yo' : 'Rival'), white_elo: num(h.WhiteElo), black_elo: num(h.BlackElo), color, result: res(h.Result), tc: h.TimeControl || null, event: h.Event && !h.Event.startsWith(h.StudyName + ':') ? h.Event : h.StudyName, round: roundOf(h.Round), opening: h.Opening && h.Opening !== '?' ? h.Opening : null, url: `https://lichess.org/study/${url[1]}/${url[2]}`, fen: h.FEN || null, moves: m.moves.join(' '), clocks: m.clocks, mt: withNotes(body, h.FEN) });
   }
   return out;
 }

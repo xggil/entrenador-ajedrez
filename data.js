@@ -1,5 +1,5 @@
 // Lectura y escritura en Supabase. La app trabaja con [nivel, vence, aciertos, fallos, última vez, última errónea].
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=21';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=22';
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
 const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
 async function all(table, cols, key) { const out = []; for (let i = 0; ; i += 1000) { const r = await must(sb.from(table).select(cols).order(key).range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; } }
@@ -35,7 +35,7 @@ export const notedIds = async () => new Set((await must(sb.from('games').select(
 export const deleteGame = async id => { await must(sb.from('exercises').delete().eq('game_id', id)); await must(sb.from('games').delete().eq('id', id)); };
 export const planilla = body => sb.functions.invoke('planilla', { body });
 export const saveEvals = m => up('evals', [...m].map(([pos, e]) => ({ pos, cp: e.cp, depth: e.d, best: e.best || null })));
-const GCOL = 'id,source,kind,played_at,white,black,white_elo,black_elo,color,result,tc,event,opening,url,fen,moves,clocks,status,summary,errors,cps';
+const GCOL = 'id,source,kind,played_at,white,black,white_elo,black_elo,color,result,tc,event,round,opening,url,fen,moves,clocks,status,summary,errors,cps';
 export const loadGames = () => all('games', GCOL, 'id');
 export const loadExercises = async () => (await all('exercises', 'id,kind,fen,data,source,game_id,priority,flagged,created_at', 'id')).filter(x => !x.flagged);
 export const loadReports = () => must(sb.from('reports').select('*').order('created_at', { ascending: false }).limit(20));
@@ -44,6 +44,7 @@ export const updateGame = (id, d) => must(sb.from('games').update(d).eq('id', id
 export const getAnalyses = ids => must(sb.from('games').select('id,analysis').in('id', ids));
 export const getAnalysis = async id => (await must(sb.from('games').select('analysis').eq('id', id).maybeSingle()))?.analysis;
 export const saveExercises = rows => up('exercises', rows);
-export const flagExercise = id => must(sb.from('exercises').update({ flagged: true }).eq('id', id));
+export const flagExercise = (id, v = true) => must(sb.from('exercises').update({ flagged: v }).eq('id', id));
 export const dropGameExercises = id => must(sb.from('exercises').delete().eq('game_id', id).eq('source', 'auto'));
 export const saveAttempt = a => must(sb.from('attempts').insert(a));
+export const loadAttempts = () => all('attempts', 'id,exercise,kind,score,at', 'id');
