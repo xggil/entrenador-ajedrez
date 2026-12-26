@@ -1,9 +1,9 @@
 // Informes: los errores, contados siempre por partida, con filtros que valen para todos los datos y gráficos.
-import { say, seq, evalText } from './core.js?v=19';
-import { Chess } from './chess.js?v=19';
-import { ADV, adv } from './tipos.js?v=19';
-import { el, sheet, menu, toast } from './ui.js?v=19';
-import { progress } from './graficos.js?v=19';
+import { say, seq, evalText } from './core.js?v=20';
+import { Chess } from './chess.js?v=20';
+import { ADV, adv } from './tipos.js?v=20';
+import { el, sheet, menu, toast } from './ui.js?v=20';
+import { progress } from './graficos.js?v=20';
 const SEV = [[6, 'dudosas', 'cd', '#d98200'], [2, 'malas', 'cm', '#c8321a'], [4, 'muy malas', 'cx', '#111']], PH = ['Apertura', 'Medio juego', 'Final'];
 export function initReports(X) {
   const { $, D } = X; let reps = []; const R = { tab: 'res' }, F = { k: 'lenta', c: '', t: '', p: '', g: new Set([6, 2, 4]) };

@@ -1,5 +1,5 @@
 // Núcleo compartido: convierte PGN de Lichess a un formato compacto, monta el árbol y saca las preguntas.
-import { Chess } from './chess.js?v=19';
+import { Chess } from './chess.js?v=20';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BAD = new Set([2, 4, 6]); // ?, ??, ?!

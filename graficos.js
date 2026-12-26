@@ -1,5 +1,5 @@
 // Progreso: precisión y errores en el tiempo, con el mismo eje, cruceta, detalle y ampliación.
-import { el } from './ui.js?v=19';
+import { el } from './ui.js?v=20';
 const NS = 'http://www.w3.org/2000/svg', sv = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); for (const x in a) if (a[x] != null) e.setAttribute(x, a[x]); e.append(...k); return e; };
 const PER = { m: 'Mes', q: 'Trimestre', y: 'Año' }, STEP = { m: 1, q: 3, y: 12 };
 const MS = i => new Date(2000, i, 15).toLocaleDateString('es', { month: 'short' }).replace('.', ''), ML = i => new Date(2000, i, 15).toLocaleDateString('es', { month: 'long' }), cap = t => t[0].toUpperCase() + t.slice(1);
