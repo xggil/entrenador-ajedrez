@@ -1,18 +1,18 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '20' && !location.search.includes('r=20')) location.replace(location.pathname + '?r=20' + location.hash);
-import { Chess } from './chess.js?v=20';
-import { PIECES } from './pieces.js?v=20';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=20';
-import * as D from './data.js?v=20';
-import * as L from './lichess.js?v=20';
-import { initGames } from './partidas.js?v=20';
-import { initExercises } from './ejercicios.js?v=20';
-import { initReports } from './informes.js?v=20';
-import { initBook } from './repertorio.js?v=20';
-import { initBoard } from './tablero.js?v=20';
-import { initTypes } from './errores.js?v=20';
-import { initSheet } from './planilla.js?v=20';
-import { sheet, form, menu, toast } from './ui.js?v=20';
+if (document.documentElement.dataset.v !== '21' && !location.search.includes('r=21')) location.replace(location.pathname + '?r=21' + location.hash);
+import { Chess } from './chess.js?v=21';
+import { PIECES } from './pieces.js?v=21';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=21';
+import * as D from './data.js?v=21';
+import * as L from './lichess.js?v=21';
+import { initGames } from './partidas.js?v=21';
+import { initExercises } from './ejercicios.js?v=21';
+import { initReports } from './informes.js?v=21';
+import { initBook } from './repertorio.js?v=21';
+import { initBoard } from './tablero.js?v=21';
+import { initTypes } from './errores.js?v=21';
+import { initSheet } from './planilla.js?v=21';
+import { sheet, form, menu, toast } from './ui.js?v=21';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -20,7 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=20';
+import { isPhone } from './partidas.js?v=21';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' }; let cfg = JSON.parse(JSON.stringify(DEF));
 
@@ -377,7 +377,14 @@ function account() {
   const u = L.account(); $('uno').value = cfg.nombre || ''; $('uap').value = cfg.apellido || ''; $('who').textContent = user.email; $('lis').textContent = u ? 'Conectado como ' + u + ' en este dispositivo.' : 'Conecta tu cuenta para cargar tus partidas online e importar estudios, también los privados. La app solo podrá leerlos.';
   $('lic').textContent = u ? 'Desconectar' : 'Conectar con Lichess'; $('lic').className = u ? '' : 'main'; $('cimp').hidden = !u; X.sheet.account(); X.book.remind();
 }
-for (const [i, k] of [['uno', 'nombre'], ['uap', 'apellido']]) $(i).onchange = e => { cfg[k] = e.target.value.trim(); saveCfg(); $('unm').textContent = 'Guardado.'; };
+// Solo se guarda lo que se escribe a mano: el navegador rellena estos campos por su cuenta con el correo.
+for (const [i, k] of [['uno', 'nombre'], ['uap', 'apellido']]) {
+  let typed = 0; const f = $(i);
+  f.addEventListener('keydown', e => { if (e.isTrusted && e.key !== 'Tab' && e.key !== undefined) typed = 1; }); f.addEventListener('paste', () => typed = 1);
+  f.addEventListener('beforeinput', e => { if (/^(insertText|insertComposition|insertFromPaste|delete)/.test(e.inputType)) typed = 1; });
+  f.onchange = () => { const v = f.value.trim(), ok = typed && !v.includes('@'); typed = 0; if (!ok) { f.value = cfg[k] || ''; return; } cfg[k] = v; saveCfg(); $('unm').textContent = 'Guardado.'; };
+  f.addEventListener('focus', () => { if (f.value !== (cfg[k] || '')) f.value = cfg[k] || ''; });
+}
 $('lic').onclick = async () => { if (L.account()) { await L.disconnect(); account(); } else L.connect(); };
 $('out').onclick = async () => { await flush(); await D.sb.auth.signOut(); location.reload(); };
 const authErr = e => /not invited|no invitado|saving new user/i.test(e.message) ? 'Ese correo no está invitado.' : /invalid login/i.test(e.message) ? 'Correo o contraseña incorrectos.' : /not confirmed/i.test(e.message) ? 'Falta confirmar el correo. Mira tu bandeja de entrada.' : /already registered/i.test(e.message) ? 'Ese correo ya tiene cuenta. Pulsa Entrar.' : /password/i.test(e.message) ? 'La contraseña tiene que tener al menos 8 caracteres.' : 'No se ha podido entrar. ' + e.message;

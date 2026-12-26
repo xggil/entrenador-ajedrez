@@ -1,8 +1,8 @@
 // Táctica y Planes. Los ejercicios vienen de tus partidas, de Claude y de la base abierta de Lichess.
-import { Chess } from './chess.js?v=20';
-import { evaluate } from './engine.js?v=20';
-import { win } from './analiza.js?v=20';
-import { say, seq, plyOf, evalText, evalWord, grade, weakness, lineEnds } from './core.js?v=20';
+import { Chess } from './chess.js?v=21';
+import { evaluate } from './engine.js?v=21';
+import { win } from './analiza.js?v=21';
+import { say, seq, plyOf, evalText, evalWord, grade, weakness, lineEnds } from './core.js?v=21';
 const GR = [['+−', 'ventaja decisiva blanca'], ['±', 'ventaja blanca'], ['⩲', 'ligera ventaja blanca'], ['=', 'igualdad'], ['⩱', 'ligera ventaja negra'], ['∓', 'ventaja negra'], ['−+', 'ventaja decisiva negra']];
 const band = cp => { const a = Math.abs(cp), k = a <= 30 ? 0 : a <= 80 ? 1 : a <= 180 ? 2 : 3; return 3 - (cp > 0 ? k : -k); };
 const THEMES = { fork: 'doble', pin: 'clavada', discoveredAttack: 'descubierta', deflection: 'desviación', attraction: 'atracción', intermezzo: 'jugada intermedia', quietMove: 'jugada tranquila', defensiveMove: 'defensa', sacrifice: 'sacrificio', exposedKing: 'rey expuesto', trappedPiece: 'pieza atrapada', zugzwang: 'zugzwang', rookEndgame: 'finales de torre', pawnEndgame: 'finales de peones', middlegame: 'medio juego', endgame: 'finales' };

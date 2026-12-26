@@ -1,5 +1,5 @@
 // Lectura y escritura en Supabase. La app trabaja con [nivel, vence, aciertos, fallos, última vez, última errónea].
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=21';
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
 const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
 async function all(table, cols, key) { const out = []; for (let i = 0; ; i += 1000) { const r = await must(sb.from(table).select(cols).order(key).range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; } }

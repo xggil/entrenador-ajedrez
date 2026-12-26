@@ -1,6 +1,6 @@
 // Explica la causa de un error comparando la partida con la mejor línea. Solo dice lo que se comprueba en el tablero.
-import { Chess } from './chess.js?v=20';
-import { say } from './core.js?v=20';
+import { Chess } from './chess.js?v=21';
+import { say } from './core.js?v=21';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, NOM = { p: 'peón', n: 'caballo', b: 'alfil', r: 'torre', q: 'dama', k: 'rey' }, ART = { p: 'el', n: 'el', b: 'el', r: 'la', q: 'la', k: 'el' };
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }), F = 'abcdefgh', other = c => c === 'w' ? 'b' : 'w', the = t => ART[t] + ' ' + NOM[t];
 const list = c => c.board().flat().filter(Boolean), count = (c, col) => { const o = { p: 0, n: 0, b: 0, r: 0, q: 0 }; for (const p of list(c)) if (p.color === col && p.type !== 'k') o[p.type]++; return o; };

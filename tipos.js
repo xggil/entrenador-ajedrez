@@ -1,5 +1,5 @@
 // Tipos de error: qué falló en cada jugada mala. Reglas sobre el tablero, la línea buena y el castigo; no usa el motor.
-import { Chess } from './chess.js?v=20';
+import { Chess } from './chess.js?v=21';
 export const VER = 1;
 export const FAM = { T: 'Táctica', C: 'Cambios', P: 'Peones y casillas', Z: 'Piezas', R: 'Rey', L: 'Plan', F: 'Final', X: 'Sin causa clara', M: 'Míos' };
 /* id: [familia, nombre, descripción] */

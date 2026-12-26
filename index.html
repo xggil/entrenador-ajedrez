@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-v="20"><head><meta charset="utf-8">
+<html lang="es" data-v="21"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Entrenador de ajedrez</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,8 +40,8 @@ input[type=email],input[type=password],input[type=text]{font:inherit;font-weight
 <label>Contraseña<input id="pass" type="password" autocomplete="current-password" minlength="8" required></label>
 <div class="act"><button class="main" id="in" type="submit">Entrar</button><button type="button" id="new">Crear cuenta</button></div>
 <p id="lm" class="soft" aria-live="polite">Para crear una cuenta, tu correo tiene que estar invitado.</p></form></section>
-<section id="cta" hidden><div class="wrap form" style="max-width:640px"><h2>Tus datos</h2><p class="soft">Tus partidas salen siempre con este nombre.</p><div class="set"><label class="fld">Nombre<input type="text" id="uno" name="ajedrez-n" autocomplete="off"></label><label class="fld">Apellido<input type="text" id="uap" name="ajedrez-a" autocomplete="off"></label></div><p id="unm" class="soft" aria-live="polite"></p><h2>Lichess</h2><p id="lis"></p><div class="act"><button class="main" id="lic"></button><button id="cimp" hidden>Importar estudios</button></div>
-<h2>Leer planillas con IA</h2><p class="soft">Elige qué IA lee la foto de tus planillas. Se usa tu propia cuenta y no tiene coste añadido.</p><div class="set"><label class="fld">Preferida<select id="ia1"></select></label><label class="fld">De reserva<select id="ia2"></select></label></div><p id="ias" class="soft" aria-live="polite"></p><div id="iakb" hidden><label class="fld">Clave de Claude Console<input type="password" id="iak" autocomplete="off"></label><button id="iaks">Guardar clave</button></div>
+<section id="cta" hidden><div class="wrap form" style="max-width:640px"><h2>Tus datos</h2><p class="soft">Tus partidas salen siempre con este nombre.</p><div class="set"><label class="fld">Nombre<input type="text" id="uno" name="ajedrez-n" autocomplete="off" data-1p-ignore data-lpignore="true"></label><label class="fld">Apellido<input type="text" id="uap" name="ajedrez-a" autocomplete="off" data-1p-ignore data-lpignore="true"></label></div><p id="unm" class="soft" aria-live="polite"></p><h2>Lichess</h2><p id="lis"></p><div class="act"><button class="main" id="lic"></button><button id="cimp" hidden>Importar estudios</button></div>
+<h2>Leer planillas con IA</h2><p class="soft">Elige qué IA lee la foto de tus planillas. Se usa tu propia cuenta y no tiene coste añadido.</p><div class="set"><label class="fld">Preferida<select id="ia1"></select></label><label class="fld">De reserva<select id="ia2"></select></label></div><p id="ias" class="soft" aria-live="polite"></p><div id="iakb" hidden><label class="fld">Clave de Claude Console<input type="text" id="iak" name="ajedrez-k" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc"></label><button id="iaks">Guardar clave</button></div>
 <h2>Copia de seguridad</h2><p>Descarga todo tu repertorio y tus partidas en PGN, con variantes y comentarios.</p><button id="bkb">Descargar copia</button><p id="bkd" class="soft" style="margin-top:8px"></p>
 <h2>Tu cuenta</h2><p id="who"></p><button id="out">Cerrar sesión</button></div></section>
 <style>
@@ -265,5 +265,5 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}#studies su
 addEventListener('error', e => { if (!(e.error instanceof SyntaxError) && !(e.target && e.target.tagName === 'SCRIPT')) return; try { if (Date.now() - (+sessionStorage.rec || 0) < 60000) return; sessionStorage.rec = Date.now(); } catch { return; } (self.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).finally(() => location.replace(location.pathname + '?r=' + Date.now() + location.hash)); }, true);
 </script>
 <script src="supabase.js"></script>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body></html>

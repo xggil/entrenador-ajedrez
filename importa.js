@@ -1,6 +1,6 @@
 // Trae partidas de estudios de Lichess, de Lichess y de chess.com, y las deja todas con el mismo formato.
-import { Chess } from './chess.js?v=20';
-import { START, compact } from './core.js?v=20';
+import { Chess } from './chess.js?v=21';
+import { START, compact } from './core.js?v=21';
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
 const clk = s => { const m = s.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/); return m ? +m[1] * 3600 + +m[2] * 60 + Math.round(+m[3]) : null; };
 
