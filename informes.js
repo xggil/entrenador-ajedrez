@@ -1,6 +1,6 @@
 // Informes: patrones calculados con las partidas analizadas y los textos del entrenador.
-import { say, seq, evalText } from './core.js';
-import { Chess } from './chess.js';
+import { say, seq, evalText } from './core.js?v=14';
+import { Chess } from './chess.js?v=14';
 export function initReports(X) {
   const { $, el, D } = X; let reps = [], kind = 'all'; const R = { tab: 'res' };
   R.load = async () => { reps = await D.loadReports(); };

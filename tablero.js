@@ -1,9 +1,9 @@
 // Tablero de análisis: motor en directo, variantes, comentarios, flechas, árbol y tus partidas en cada posición.
-import { Chess } from './chess.js';
-import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js';
-import { Live } from './engine.js';
-import { el, menu, form, confirmar, toast, copy, sheet } from './ui.js';
-import { isPhone } from './partidas.js';
+import { Chess } from './chess.js?v=14';
+import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=14';
+import { Live } from './engine.js?v=14';
+import { el, menu, form, confirmar, toast, copy, sheet } from './ui.js?v=14';
+import { isPhone } from './partidas.js?v=14';
 
 export function initBoard(X) {
   const { $, D, board } = X, ab = {}; let S = null, live = new Live(), onEng = false, tab = 'arbol', drawing = false, saveT = null, idle = null, back = null, setup = null;

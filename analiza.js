@@ -1,7 +1,7 @@
 // Análisis de una partida: signos, etiquetas de los errores y ejercicios que salen de ellos.
-import { Chess } from './chess.js';
-import { START } from './core.js';
-import { evaluate } from './engine.js';
+import { Chess } from './chess.js?v=14';
+import { START } from './core.js?v=14';
+import { evaluate } from './engine.js?v=14';
 export const win = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 export const SIGN = { 4: '??', 2: '?', 6: '?!', 1: '!', 7: '□' };

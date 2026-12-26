@@ -1,15 +1,17 @@
-import { Chess } from './chess.js';
-import { PIECES } from './pieces.js';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js';
-import * as D from './data.js';
-import * as L from './lichess.js';
-import { initGames } from './partidas.js';
-import { initExercises } from './ejercicios.js';
-import { initReports } from './informes.js';
-import { initBook } from './repertorio.js';
-import { initBoard } from './tablero.js';
-import { initSheet } from './planilla.js';
-import { sheet, form, menu, toast } from './ui.js';
+// Si la página guardada es de otra versión, se recarga una vez
+if (document.documentElement.dataset.v !== '14' && !location.search.includes('r=14')) location.replace(location.pathname + '?r=14' + location.hash);
+import { Chess } from './chess.js?v=14';
+import { PIECES } from './pieces.js?v=14';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=14';
+import * as D from './data.js?v=14';
+import * as L from './lichess.js?v=14';
+import { initGames } from './partidas.js?v=14';
+import { initExercises } from './ejercicios.js?v=14';
+import { initReports } from './informes.js?v=14';
+import { initBook } from './repertorio.js?v=14';
+import { initBoard } from './tablero.js?v=14';
+import { initSheet } from './planilla.js?v=14';
+import { sheet, form, menu, toast } from './ui.js?v=14';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -17,7 +19,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js';
+import { isPhone } from './partidas.js?v=14';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 let cfg = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' };
 
