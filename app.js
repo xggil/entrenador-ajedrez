@@ -1,18 +1,18 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '16' && !location.search.includes('r=16')) location.replace(location.pathname + '?r=16' + location.hash);
-import { Chess } from './chess.js?v=16';
-import { PIECES } from './pieces.js?v=16';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=16';
-import * as D from './data.js?v=16';
-import * as L from './lichess.js?v=16';
-import { initGames } from './partidas.js?v=16';
-import { initExercises } from './ejercicios.js?v=16';
-import { initReports } from './informes.js?v=16';
-import { initBook } from './repertorio.js?v=16';
-import { initBoard } from './tablero.js?v=16';
-import { initTypes } from './errores.js?v=16';
-import { initSheet } from './planilla.js?v=16';
-import { sheet, form, menu, toast } from './ui.js?v=16';
+if (document.documentElement.dataset.v !== '17' && !location.search.includes('r=17')) location.replace(location.pathname + '?r=17' + location.hash);
+import { Chess } from './chess.js?v=17';
+import { PIECES } from './pieces.js?v=17';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=17';
+import * as D from './data.js?v=17';
+import * as L from './lichess.js?v=17';
+import { initGames } from './partidas.js?v=17';
+import { initExercises } from './ejercicios.js?v=17';
+import { initReports } from './informes.js?v=17';
+import { initBook } from './repertorio.js?v=17';
+import { initBoard } from './tablero.js?v=17';
+import { initTypes } from './errores.js?v=17';
+import { initSheet } from './planilla.js?v=17';
+import { sheet, form, menu, toast } from './ui.js?v=17';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -20,7 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=16';
+import { isPhone } from './partidas.js?v=17';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 let cfg = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' };
 

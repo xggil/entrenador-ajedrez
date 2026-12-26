@@ -1,8 +1,8 @@
 // Partidas metidas a mano, pegadas o leídas de la foto de una planilla. La app comprueba que cada jugada sea legal.
-import { Chess } from './chess.js?v=16';
-import { START, readPgn, buildTree, toMt, mergeTree, mv, say, seq, newId } from './core.js?v=16';
-import { LECTOR } from './config.js?v=16';
-import { el, form, menu, sheet, toast, confirmar } from './ui.js?v=16';
+import { Chess } from './chess.js?v=17';
+import { START, readPgn, buildTree, toMt, mergeTree, mv, say, seq, newId } from './core.js?v=17';
+import { LECTOR } from './config.js?v=17';
+import { el, form, menu, sheet, toast, confirmar } from './ui.js?v=17';
 
 const PROMPT = `Esta foto es la planilla de una partida de ajedrez escrita a mano, seguramente en español (R=rey, D=dama, T=torre, A=alfil, C=caballo).
 Transcribe todas las jugadas en orden. Comprueba que cada una sea legal en la posición; si la letra admite varias lecturas, elige la que encaje con la posición y con las jugadas siguientes. Si aun así dudas, añade (?) justo detrás de esa jugada. No inventes jugadas: si una es ilegible, escribe [?].

@@ -1,9 +1,9 @@
 // Repertorio: aperturas, capítulos y líneas. Todo se guarda en la app; Lichess solo para importar a mano.
-import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=16';
-import { Chess } from './chess.js?v=16';
-import * as I from './importa.js?v=16';
-import { evaluate } from './engine.js?v=16';
-import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=16';
+import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=17';
+import { Chess } from './chess.js?v=17';
+import * as I from './importa.js?v=17';
+import { evaluate } from './engine.js?v=17';
+import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=17';
 const DEPTH = 18, HOLE_PLY = 24, YEAR = /^\s*(19|20)\d\d\s*$/;
 
 export function initBook(X) {

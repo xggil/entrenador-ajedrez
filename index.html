@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-v="16"><head><meta charset="utf-8">
+<html lang="es" data-v="17"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Entrenador de ajedrez</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -237,5 +237,5 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}#studies su
 addEventListener('error', e => { if (!(e.error instanceof SyntaxError) && !(e.target && e.target.tagName === 'SCRIPT')) return; try { if (Date.now() - (+sessionStorage.rec || 0) < 60000) return; sessionStorage.rec = Date.now(); } catch { return; } (self.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).finally(() => location.replace(location.pathname + '?r=' + Date.now() + location.hash)); }, true);
 </script>
 <script src="supabase.js"></script>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body></html>

@@ -1,9 +1,11 @@
 // El error, centro de la app: tipos propios, cambios a mano, reclasificación, evolución y entrenamiento.
-import { TIPOS, FAM, VER, classify } from './tipos.js?v=16';
-import { positions } from './analiza.js?v=16';
-import { newId } from './core.js?v=16';
-import { el, sheet, form, menu, confirmar, toast } from './ui.js?v=16';
+import { TIPOS, FAM, VER, classify } from './tipos.js?v=17';
+import { positions } from './analiza.js?v=17';
+import { newId } from './core.js?v=17';
+import { el, sheet, form, menu, confirmar, toast } from './ui.js?v=17';
 
+/* Deja respirar a la pantalla sin que el navegador lo frene en pestañas tapadas */
+const mc = new MessageChannel(), qs = []; mc.port1.onmessage = () => qs.shift()?.(); const breathe = () => new Promise(r => { qs.push(r); mc.port2.postMessage(0); });
 const sp = s => (s || '').split(' ').filter(Boolean);
 /* Tipos de un error con el análisis guardado de la partida */
 export function typesOf(P, x, e, pv) { try { return classify({ fen: P.fens[x.p], u: x.u, best: sp(pv?.[x.p] || x.b), ref: sp(pv?.[x.p + 1] || e?.[x.p + 1]?.[1]), a: x.a, b: x.c, phase: x.f }); } catch { return ['x']; } }
@@ -33,7 +35,7 @@ export function initTypes(X) {
     if (busy) return null; busy = true; const back = [], n = { ch: 0, all: 0, mv: new Map() }; let done = 0, t0 = performance.now();
     try { for (let i = 0; i < games.length; i += 20) {
       const part = games.slice(i, i + 20), A = new Map((await D.getAnalyses(part.map(g => g.id))).map(r => [r.id, r.analysis])), send = new Set();
-      for (const g of part) { const a = A.get(g.id); done++; if (!a || !g.errors) continue; let P = null; for (const x of g.errors) { if (x.by === 'j' || x.by === 'c' || !only(g, x)) continue; P ||= positions(g); const y = typesOf(P, x, a.e, a.pv), was = x.y; n.all++; if (was?.join() !== y.join() || x.yv !== VER) { back.push([g, x.p, was, x.by]); if (was && was[0] !== y[0]) { n.ch++; const k = was[0] + '>' + y[0]; n.mv.set(k, (n.mv.get(k) || 0) + 1); } x.y = y; x.yv = VER; send.add(g); } if (performance.now() - t0 > 30) { await X.wait(0); t0 = performance.now(); } } tell?.(done, games.length); }
+      for (const g of part) { const a = A.get(g.id); done++; if (!a || !g.errors) continue; let P = null; for (const x of g.errors) { if (x.by === 'j' || x.by === 'c' || !only(g, x)) continue; P ||= positions(g); const y = typesOf(P, x, a.e, a.pv), was = x.y; n.all++; if (was?.join() !== y.join() || x.yv !== VER) { back.push([g, x.p, was, x.by]); if (was && was[0] !== y[0]) { n.ch++; const k = was[0] + '>' + y[0]; n.mv.set(k, (n.mv.get(k) || 0) + 1); } x.y = y; x.yv = VER; send.add(g); } if (performance.now() - t0 > 30) { await breathe(); t0 = performance.now(); } } tell?.(done, games.length); }
       if (send.size) await store(send);
     } } finally { busy = false; } undo = back.length ? back : undo; return n;
   };
