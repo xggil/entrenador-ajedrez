@@ -1,20 +1,20 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '22' && !location.search.includes('r=22')) location.replace(location.pathname + '?r=22' + location.hash);
-import { Chess } from './chess.js?v=22';
-import { PIECES } from './pieces.js?v=22';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, mv, pathTo } from './core.js?v=22';
-import * as D from './data.js?v=22';
-import * as L from './lichess.js?v=22';
-import { initGames } from './partidas.js?v=22';
-import { initExercises } from './ejercicios.js?v=22';
-import { initReports } from './informes.js?v=22';
-import { initBook } from './repertorio.js?v=22';
-import { initBoard } from './tablero.js?v=22';
-import { initTypes } from './errores.js?v=22';
-import { initSheet } from './planilla.js?v=22';
-import { sheet, form, menu, toast } from './ui.js?v=22';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=22';
-import { okko } from './graficos.js?v=22';
+if (document.documentElement.dataset.v !== '23' && !location.search.includes('r=23')) location.replace(location.pathname + '?r=23' + location.hash);
+import { Chess } from './chess.js?v=23';
+import { PIECES } from './pieces.js?v=23';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, mv, pathTo } from './core.js?v=23';
+import * as D from './data.js?v=23';
+import * as L from './lichess.js?v=23';
+import { initGames } from './partidas.js?v=23';
+import { initExercises } from './ejercicios.js?v=23';
+import { initReports } from './informes.js?v=23';
+import { initBook } from './repertorio.js?v=23';
+import { initBoard } from './tablero.js?v=23';
+import { initTypes } from './errores.js?v=23';
+import { initSheet } from './planilla.js?v=23';
+import { sheet, form, menu, toast } from './ui.js?v=23';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=23';
+import { okko } from './graficos.js?v=23';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -22,7 +22,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=22';
+import { isPhone } from './partidas.js?v=23';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: 'all' }; let cfg = JSON.parse(JSON.stringify(DEF));
 

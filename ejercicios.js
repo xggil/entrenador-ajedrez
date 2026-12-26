@@ -1,11 +1,11 @@
 // Errores y Táctica. Los errores salen de tus partidas; los problemas, de tus partidas, de internet o de Claude.
-import { Chess } from './chess.js?v=22';
-import { evaluate } from './engine.js?v=22';
-import { win } from './analiza.js?v=22';
-import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=22';
-import { sheet, form, menu, toast } from './ui.js?v=22';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=22';
-import { okko } from './graficos.js?v=22';
+import { Chess } from './chess.js?v=23';
+import { evaluate } from './engine.js?v=23';
+import { win } from './analiza.js?v=23';
+import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=23';
+import { sheet, form, menu, toast } from './ui.js?v=23';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=23';
+import { okko } from './graficos.js?v=23';
 const THEMES = { hangingPiece: 'pieza sin defensa', mateIn2: 'mate', fork: 'doble', pin: 'clavada', discoveredAttack: 'descubierta', deflection: 'desviación', attraction: 'atracción', intermezzo: 'jugada intermedia', quietMove: 'jugada tranquila', defensiveMove: 'defensa', sacrifice: 'sacrificio', exposedKing: 'rey expuesto', kingsideAttack: 'ataque al rey', trappedPiece: 'pieza atrapada', zugzwang: 'zugzwang', advancedPawn: 'peón pasado', rookEndgame: 'finales de torre', pawnEndgame: 'finales de peones', middlegame: 'medio juego', endgame: 'finales' };
 const CP = t => t[0].toUpperCase() + t.slice(1), nf = n => n.toLocaleString('es', { useGrouping: 'always' });
 

@@ -1,10 +1,10 @@
 // Partidas: carga, análisis en el ordenador, lista, visor y cruce con el repertorio.
-import { Chess } from './chess.js?v=22';
-import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=22';
-import * as I from './importa.js?v=22';
-import { analyse, positions, summarize } from './analiza.js?v=22';
-import { typeAll } from './errores.js?v=22';
-import { menu, form, confirmar, sheet, toast } from './ui.js?v=22';
+import { Chess } from './chess.js?v=23';
+import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=23';
+import * as I from './importa.js?v=23';
+import { analyse, positions, summarize } from './analiza.js?v=23';
+import { typeAll } from './errores.js?v=23';
+import { menu, form, confirmar, sheet, toast } from './ui.js?v=23';
 export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
 export function initGames(X) {
