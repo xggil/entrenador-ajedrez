@@ -1,8 +1,8 @@
 // El error, centro de la app: tipos propios, cambios a mano, reclasificación, evolución y entrenamiento.
-import { TIPOS, FAM, VER, classify } from './tipos.js?v=17';
-import { positions } from './analiza.js?v=17';
-import { newId } from './core.js?v=17';
-import { el, sheet, form, menu, confirmar, toast } from './ui.js?v=17';
+import { TIPOS, FAM, VER, classify } from './tipos.js?v=18';
+import { positions } from './analiza.js?v=18';
+import { newId } from './core.js?v=18';
+import { el, sheet, form, menu, confirmar, toast } from './ui.js?v=18';
 
 /* Deja respirar a la pantalla sin que el navegador lo frene en pestañas tapadas */
 const mc = new MessageChannel(), qs = []; mc.port1.onmessage = () => qs.shift()?.(); const breathe = () => new Promise(r => { qs.push(r); mc.port2.postMessage(0); });

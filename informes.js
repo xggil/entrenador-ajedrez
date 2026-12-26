@@ -1,8 +1,8 @@
 // Informes: los errores, contados siempre por partida, con filtros que valen para todos los datos y gráficos.
-import { say, seq, evalText } from './core.js?v=17';
-import { Chess } from './chess.js?v=17';
-import { ADV, adv } from './tipos.js?v=17';
-import { el, sheet, toast } from './ui.js?v=17';
+import { say, seq, evalText } from './core.js?v=18';
+import { Chess } from './chess.js?v=18';
+import { ADV, adv } from './tipos.js?v=18';
+import { el, sheet, toast } from './ui.js?v=18';
 const SEV = [[6, 'dudosas', 'cd', '#d98200'], [2, 'malas', 'cm', '#c8321a'], [4, 'muy malas', 'cx', '#111']], PH = ['Apertura', 'Medio juego', 'Final'];
 export function initReports(X) {
   const { $, D } = X; let reps = []; const R = { tab: 'res' }, F = { k: 'lenta', c: '', t: '', p: '', g: new Set([6, 2, 4]) };
@@ -48,12 +48,12 @@ export function initReports(X) {
   /* ---- pantallas ---- */
   const S = {
     res(gs, all) {
-      const o = []; for (const r of reps.slice(0, 3)) o.push(el('article', { className: 'coach' }, el('h3', { textContent: r.title }), el('p', { className: 'soft', textContent: new Date(r.created_at).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) }), ...r.body.split(/\n\n+/).map(p => el('p', { textContent: p, style: 'white-space:pre-line' }))));
+      const o = []; 
       o.push(el('p', { className: 'soft', textContent: `${pl(gs.length, 'partida analizada', 'partidas analizadas')} de ${all.length.toLocaleString('es')}. Media por partida${F.t ? ` de «${tname()}»` : ''}, con los colores de Partidas.` }));
       const R1 = [['Todas', gs]]; if (!F.c) R1.push(['Blancas', gs.filter(g => g.color === 'w')], ['Negras', gs.filter(g => g.color === 'b')]); if (F.k === 'all') R1.push(['Presenciales', gs.filter(g => g.kind === 'lenta')], ['Online', gs.filter(g => g.kind === 'online')]); o.push(el('div', {}, ...R1.filter(r => r[1].length).map(r => row(...r))));
       const it = flat(gs), cost = L => L.reduce((a, [, x]) => a + Math.min(50, x.d), 0), rs = typeRows(gs, it).filter(r => r.k !== 'x').map(r => ({ ...r, c: cost(r.items) })).sort((a, b) => b.c - a.c).slice(0, 5), tot = cost(it) || 1;
       o.push(...h('Lo que más te cuesta', 'Tipos de error ordenados por lo que restan a tus partidas, no solo por cuántas veces salen.'), ...rs.map(r => { const s = T().state(r.k, gs), tr = X.cfg().ent?.[r.k]; return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: r.n }), s ? el('span', { className: 'vl ' + s.c, textContent: ' ' + s.t }) : '', el('span', { className: 'soft sb', textContent: `${dec(r.items.length / gs.length, 2)} por partida, ${pc(r.c / tot)} de lo que pierdes${tr ? `. Entrenado ${pl(tr[1], 'vez', 'veces')}` : ''}` })), el('button', { textContent: 'Ver', onclick: () => see(r.n, r.items) }), el('button', { className: 'main', textContent: 'Entrenar', onclick: () => T().train(r.k) })); }));
-      if (gs.length >= 40) o.push(el('p', { className: 'soft', textContent: 'El estado compara tus últimas 20 partidas con las 40 anteriores.' })); return o;
+      if (gs.length >= 40) o.push(el('p', { className: 'soft', textContent: 'El estado compara tus últimas 20 partidas con las 40 anteriores.' })); for (const r of reps.slice(0, 3)) o.push(el('article', { className: 'coach' }, el('h3', { textContent: r.title }), el('p', { className: 'soft', textContent: new Date(r.created_at).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) }), ...r.body.split(/\n\n+/).map(p => el('p', { textContent: p, style: 'white-space:pre-line' })))); return o;
     },
     err(gs) {
       const it = flat(gs), o = [], n = gs.length; if (!it.length) return [el('p', { textContent: 'Ningún error con estos filtros.' })]; const tr = typeRows(gs, it), P = (f) => it.filter(([g, x]) => f(x, g));
