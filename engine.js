@@ -23,3 +23,22 @@ export async function evaluate(jobs, depth, each, stop) {
   let i = 0, done = 0;
   await Promise.all(pool.map(async m => { while (i < jobs.length && !stop()) { const j = jobs[i++]; const r = await m.go(j.fen, depth, j.pv); await each(j.k, r, ++done); } }));
 }
+/* Motor en directo para el tablero de análisis: tres líneas que se van afinando hasta la profundidad 24 */
+export class Live {
+  constructor() { this.m = null; this.tok = 0; this.busy = null; }
+  async look(fen, each, max = 24) {
+    const me = ++this.tok; this.m ||= new Motor(); await this.m.ready; if (me !== this.tok) return;
+    if (this.busy) { this.m.say('stop'); await this.busy; } if (me !== this.tok) return;
+    const black = fen.split(' ')[1] === 'b', sg = v => black ? -v : v, L = []; let last = 0, dep = 0;
+    if (this.m.n !== 3) { this.m.say('setoption name MultiPV value 3'); this.m.n = 3; }
+    this.busy = new Promise(done => {
+      this.m.on = l => {
+        const m = l.match(/^info depth (\d+) .*?\bscore (cp|mate) (-?\d+)/);
+        if (m && !/bound/.test(l)) { const i = +(l.match(/multipv (\d+)/)?.[1] || 1) - 1, v = +m[3], pv = l.match(/ pv (.+)$/)?.[1].trim().split(' ') || []; if (pv.length) { L[i] = { cp: sg(m[2] === 'cp' ? v : v > 0 ? 10000 - v : -10000 - v), pv, d: +m[1] }; dep = Math.max(dep, +m[1]); } if (me === this.tok && dep > 5 && performance.now() - last > 200) { last = performance.now(); each(L.filter(Boolean), dep, false); } }
+        if (l.startsWith('bestmove')) { this.busy = null; if (me === this.tok) each(L.filter(Boolean), dep, true); done(); }
+      };
+      this.m.say('position fen ' + fen); this.m.say('go depth ' + max);
+    });
+  }
+  stop() { this.tok++; if (this.busy) this.m.say('stop'); }
+}

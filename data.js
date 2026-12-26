@@ -19,7 +19,20 @@ const up = async (t, rows) => { for (let i = 0; i < rows.length; i += 500) await
 export const saveProgress = o => up('progress', Object.entries(o).map(([card, s]) => ({ card, level: s[0], due: new Date(s[1]).toISOString(), ok: s[2], ko: s[3], last_at: new Date(s[4]).toISOString(), last_wrong: s[5] || null })));
 export const saveDay = (day, d) => up('daily', [{ day, ok: d[0], ko: d[1], fresh: d[2] }]);
 export const saveProfile = p => up('profiles', [p]);
-export const saveStudy = s => up('studies', [{ id: s.id, name: s.name, alias: s.alias || null, chapters: s.chapters, remote_updated: s.remote_updated || null, synced_at: new Date().toISOString() }]);
+/* Guarda si nadie lo ha cambiado desde otro dispositivo; si no, devuelve la versión que hay */
+export async function saveStudySafe(s) {
+  const at = new Date().toISOString(), row = { name: s.name, alias: s.alias || null, chapters: s.chapters, remote_updated: s.remote_updated || null, synced_at: at };
+  if (s.synced_at) { const r = await must(sb.from('studies').update(row).eq('id', s.id).eq('synced_at', s.synced_at).select('id')); if (r.length) { s.synced_at = at; return null; } const o = await must(sb.from('studies').select('*').eq('id', s.id).maybeSingle()); if (o) return o; }
+  await up('studies', [{ id: s.id, ...row }]); s.synced_at = at; return null;
+}
+export const deleteStudy = id => must(sb.from('studies').delete().eq('id', id));
+export const studyStamps = () => must(sb.from('studies').select('id,synced_at'));
+export const getStudy = id => must(sb.from('studies').select('*').eq('id', id).maybeSingle());
+export const getMt = async id => (await must(sb.from('games').select('mt').eq('id', id).maybeSingle()))?.mt;
+export const allMt = async () => new Map((await must(sb.from('games').select('id,mt').not('mt', 'is', null))).map(r => [r.id, r.mt]));
+export const notedIds = async () => new Set((await must(sb.from('games').select('id').not('mt', 'is', null))).map(r => r.id));
+export const deleteGame = async id => { await must(sb.from('exercises').delete().eq('game_id', id)); await must(sb.from('games').delete().eq('id', id)); };
+export const planilla = body => sb.functions.invoke('planilla', { body });
 export const saveEvals = m => up('evals', [...m].map(([pos, e]) => ({ pos, cp: e.cp, depth: e.d, best: e.best || null })));
 const GCOL = 'id,source,kind,played_at,white,black,white_elo,black_elo,color,result,tc,event,opening,url,fen,moves,clocks,status,summary,errors,cps';
 export const loadGames = () => all('games', GCOL, 'id');

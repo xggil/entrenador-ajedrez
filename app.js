@@ -1,12 +1,15 @@
 import { Chess } from './chess.js';
 import { PIECES } from './pieces.js';
-import { START, convertPgn, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, lineEnds, rivalNodes, treeValue, holes, evalText, evalWord, isLeaf } from './core.js';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js';
 import * as D from './data.js';
 import * as L from './lichess.js';
-import { evaluate } from './engine.js';
 import { initGames } from './partidas.js';
 import { initExercises } from './ejercicios.js';
 import { initReports } from './informes.js';
+import { initBook } from './repertorio.js';
+import { initBoard } from './tablero.js';
+import { initSheet } from './planilla.js';
+import { sheet, form, menu, toast } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -14,6 +17,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
+import { isPhone } from './partidas.js';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 let cfg = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' };
 
@@ -49,15 +53,17 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && use
 const sideOf = ch => cfg.sides[ch.id] || ch.side;
 const study4 = new Map();
 async function build() {
+  stale = false;
   X.games.bookChanged();
-  cards = new Map(); study4.clear(); let t = performance.now();
+  cards = new Map(); study4.clear(); const crit = new Map(); let t = performance.now();
   for (const s of studies) for (const ch of s.chapters) {
     study4.set(ch.id, s);
     if (cfg.off[ch.id]) continue;
     if (!trees.has(ch.id)) trees.set(ch.id, buildTree(ch));
-    addCards(cards, ch, trees.get(ch.id), sideOf(ch), cfg.depth * 2, !!+cfg.alts);
+    addCards(cards, ch, trees.get(ch.id), sideOf(ch), cfg.depth * 2, !!+cfg.alts); const k = critNodes(ch, trees.get(ch.id), sideOf(ch), cfg.depth * 2); if (k.size) crit.set(ch.id, k);
     if (performance.now() - t > 60) { await wait(0); t = performance.now(); }
   }
+  if (crit.size) for (const c of cards.values()) { const k = r => crit.get(r.ch.id)?.get(r.n); c.crit = c.refs.some(r => k(r)) || c.refs.every(r => k(r) !== undefined); }
   for (const c of cards.values()) for (const r of c.refs) { const k = cost(r.n) + (r.ch.fen ? 8 : 0); if (!(c.cost < k)) c.cost = k; }
 }
 /* Orden de estudio: primero lo que sale antes y lo que el rival juega como línea principal */
@@ -69,6 +75,11 @@ const xy = s => { let x = s.charCodeAt(0) - 97, y = 8 - s[1]; return flip ? [7 -
 const place = (e, s) => { const [x, y] = xy(s); e.style.transform = `translate(${x * 100}%,${y * 100}%)`; };
 function mk(c, t, s) { const e = el('div', { className: 'pc' }); e.innerHTML = `<svg viewBox="0 0 40 40">${PIECES[c + t]}</svg>`; place(e, s); B.append(e); pcs[s] = e; }
 function mark(cls, ...ss) { B.querySelectorAll('.sq.' + cls).forEach(e => e.remove()); for (const s of ss) if (s) { const e = el('div', { className: 'sq ' + cls }); place(e, s); B.prepend(e); } }
+let shapesOn = null, shp = [], drawFn = null, rightFn = null, tapFn = null;
+function paintShapes() {
+  B.querySelector('#shp')?.remove(); if (!shp.length) return; const COL = { G: '#0c7a63', R: '#c8321a', B: '#1f63c4', Y: '#d98200' }, c = q => xy(q).map(v => v * 12.5 + 6.25);
+  B.insertAdjacentHTML('beforeend', `<svg id="shp" viewBox="0 0 100 100"><defs>${Object.entries(COL).map(([k, v]) => `<marker id="m${k}" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" fill="${v}"/></marker>`).join('')}</defs>${shp.filter(x => /^[GRBY][a-h][1-8]([a-h][1-8])?$/.test(x)).map(x => { const k = x[0], [a, b] = c(x.slice(1, 3)); if (x.length === 3) return `<circle cx="${a}" cy="${b}" r="5.4" fill="none" stroke="${COL[k]}" stroke-width="1.1"/>`; const [p, q] = c(x.slice(3, 5)), d = Math.hypot(p - a, q - b), z = (d - 4.5) / d; return `<line x1="${a}" y1="${b}" x2="${a + (p - a) * z}" y2="${b + (q - b) * z}" stroke="${COL[k]}" stroke-width="1.9" opacity=".85" marker-end="url(#m${k})"/>`; }).join('')}</svg>`);
+}
 function draw(last) {
   B.replaceChildren(); pcs = {}; sel = null;
   for (let i = 0; i < 8; i++) {
@@ -76,7 +87,7 @@ function draw(last) {
     const r = el('span', { className: 'co', textContent: flip ? i + 1 : 8 - i }); r.style.cssText = `left:2px;top:calc(${i * 12.5}% + 2px)`; B.append(f, r);
   }
   for (const row of chess.board()) for (const p of row) if (p) mk(p.color, p.type, p.square);
-  mark('last', ...(last ? [last.slice(0, 2), last.slice(2, 4)] : []));
+  mark('last', ...(last ? [last.slice(0, 2), last.slice(2, 4)] : [])); paintShapes();
 }
 function arrow(u) {
   $('arrow')?.remove(); if (!u) return;
@@ -100,7 +111,9 @@ const at = ev => { const r = B.getBoundingClientRect(); let x = Math.floor((ev.c
 const legal = (f, t) => chess.moves({ square: f, verbose: true }).some(m => m.to === t);
 let drag = null;
 B.addEventListener('pointerdown', ev => {
-  if (!canMove) return; const s = at(ev); if (!s) return;
+  const s = at(ev); if (!s) return; if (tapFn) return tapFn(s);
+  if (drawFn || (ev.button === 2 && rightFn)) { shapesOn = { s, f: drawFn || rightFn }; try { B.setPointerCapture(ev.pointerId); } catch {} return; }
+  if (!canMove || ev.button) return;
   if (sel && sel !== s && legal(sel, s)) { const f = sel; pick(null); return onUser(f, s); }
   const p = chess.get(s);
   if (p && p.color === chess.turn()) { drag = { s, was: sel === s, x: ev.clientX, y: ev.clientY, on: false }; pick(s); try { B.setPointerCapture(ev.pointerId); } catch {} } else pick(null);
@@ -111,17 +124,19 @@ B.addEventListener('pointermove', ev => {
   e.style.transform = `translate(${ev.clientX - r.left - w / 2}px,${ev.clientY - r.top - w * .75}px) scale(1.25)`;
 });
 const drop = ev => {
+  if (shapesOn) { const d = shapesOn, t = ev.type === 'pointerup' && at(ev); shapesOn = null; if (t) d.f(d.s, t); return; }
   if (!drag) return; const d = drag; drag = null; const e = pcs[d.s];
   if (!d.on) { if (d.was) pick(null); return; }
   e.classList.remove('drag'); const t = ev.type === 'pointerup' ? at(ev) : null; place(e, d.s);
   if (t && t !== d.s && canMove && legal(d.s, t)) { pick(null); onUser(d.s, t); }
 };
-B.addEventListener('pointerup', drop); B.addEventListener('pointercancel', drop);
+B.addEventListener('contextmenu', e => rightFn && e.preventDefault()); B.addEventListener('pointerup', drop); B.addEventListener('pointercancel', drop);
 function pick(s) { sel = s; mark('sel', s); mark('dot', ...(s ? new Set(chess.moves({ square: s, verbose: true }).map(m => m.to)) : [])); }
 
 /* ================= Entrenamiento ================= */
-let line = null, run = 0, lines = 0, relearn = [], recent = [];
+let stale = false, line = null, run = 0, lines = 0, relearn = [], recent = [];
 const inScope = (c, sc = cfg.scope) => {
+  if (cfg.solocrit && !c.crit) return false;
   const [k, v] = [sc.slice(0, 2), sc.slice(2)];
   if (k === 's:') return c.refs.some(r => study4.get(r.ch.id).id === v);
   if (k === 'c:') return c.refs.some(r => r.ch.id === v);
@@ -139,9 +154,10 @@ function choose() {
   const fresh = a => { const f = a.filter(c => !recent.includes(c.id)); return f.length ? f : a; };
   const top = (a, f) => fresh(a).reduce((m, c) => { const w = f(c); return !m || w > m.w ? { c, w } : m; }, null)?.c;
   const due = pool.filter(c => isDue(c.id)), neu = cfg.scope === 'fail' ? [] : pool.filter(c => !stats[c.id]);
+  const only = a => { const k = a.filter(c => c.crit); return k.length ? k : a; }; // las críticas, primero
   const byWeak = c => weakness(stats[c.id]) * (.6 + Math.random() * .8);
-  if (due.length && (newLeft() <= 0 || !neu.length || Math.random() < .75)) return top(due, byWeak);
-  if (neu.length && newLeft() > 0) return top(neu, c => -c.cost - Math.random());
+  if (due.length && (newLeft() <= 0 || !neu.length || Math.random() < .75)) return top(only(due), byWeak);
+  if (neu.length && newLeft() > 0) return top(only(neu), c => -c.cost - Math.random());
   const seen = pool.filter(c => stats[c.id]);
   // todo al día: práctica libre, con más peso para lo que fallas
   if (seen.length) { const a = fresh(seen); let x = Math.random() * a.reduce((s, c) => s + weakness(stats[c.id]), 0); for (const c of a) if ((x -= weakness(stats[c.id])) <= 0) return c; return a[0]; }
@@ -154,9 +170,9 @@ const cid = n => line.side + n.k;
 async function start(card, repeat) {
   if ($('train').hidden || owner !== 'ab') { stale = true; return; }
   const me = ++run; canMove = false; $('note').textContent = ''; $('moves').textContent = ''; btn(0, 0, 0); arrow();
-  if (!cards.size) { say1(studies.length ? 'No hay ningún capítulo activado.' : 'Todavía no hay estudios.'); $('ctx').textContent = 'Ve a Repertorio para activarlos o cargarlos.'; return; }
+  if (!cards.size) { say1(studies.length ? 'No hay ningún capítulo activado.' : 'Todavía no hay repertorio.'); $('ctx').textContent = 'Ve a Repertorio para crear o importar aperturas.'; return; }
   card ||= choose();
-  if (!card) { say1(cfg.scope === 'fail' ? 'No tienes fallos pendientes.' : 'Aquí no hay nada que preguntar.'); $('ctx').textContent = 'Elige otra parte del repertorio arriba.'; chess = new Chess(); draw(); count(); return; }
+  if (!card) { say1(cfg.solocrit ? 'No hay líneas críticas aquí.' : cfg.scope === 'fail' ? 'No tienes fallos pendientes.' : 'Aquí no hay nada que preguntar.'); $('ctx').textContent = cfg.solocrit ? 'Márcalas con la estrella en Repertorio, o quita el filtro ★ de arriba.' : 'Elige otra parte del repertorio arriba.'; chess = new Chess(); draw(); count(); return; }
   recent = [card.id, ...recent].slice(0, 6);
   const refs = card.refs.filter(r => cfg.scope[1] !== ':' || (cfg.scope[0] === 'c' ? r.ch.id : study4.get(r.ch.id).id) === cfg.scope.slice(2));
   const ref = repeat || (refs.length ? refs : card.refs)[Math.floor(Math.random() * (refs.length || card.refs.length))];
@@ -229,7 +245,7 @@ function note(n) { $('note').textContent = n?.c || ''; $('note').scrollTop = 0; 
 
 function record(id, ok, wrong) {
   const isNew = !stats[id], d = log[today()] ||= [0, 0, 0];
-  stats[id] = grade(stats[id], ok, Date.now(), wrong); dirty[id] = stats[id];
+  stats[id] = grade(stats[id], ok, Date.now(), wrong, cards.get(id)?.crit); dirty[id] = stats[id];
   d[ok ? 0 : 1]++; if (isNew) d[2]++; dirtyLog.add(today());
   relearn = relearn.filter(x => x.id !== id); if (!ok) relearn.push({ id, at: lines + 3 });
   count();
@@ -238,7 +254,7 @@ function finish(end) {
   lines++; canMove = false; const t = line.ok + line.ko;
   say1(!t ? 'Línea repasada' : line.ko ? `Línea terminada: ${line.ok} de ${t} a la primera` : 'Línea perfecta', line.ko ? '' : 'ok');
   $('ctx').textContent = title(study4.get(line.ref.ch.id)) + ' · ' + line.ref.ch.name + (isLeaf(end, line.side) ? ' · Final: ' + evalText(evals.get(end.k)?.cp) + ' (' + evalWord(evals.get(end.k)?.cp) + ')' : ''); note(end);
-  $('li').href = `https://lichess.org/study/${study4.get(line.ref.ch.id).id}/${line.ref.ch.id}`;
+  const us = line.ucis.slice(), ch = line.ref.ch, st = study4.get(ch.id); $('li').onclick = () => X.ana.chapter(st, ch, us);
   line.at = line.sans.length; btn(0, 1, 1); nav(0); flush();
 }
 function nav(d) {
@@ -249,7 +265,7 @@ function nav(d) {
 }
 $('prev').onclick = () => nav(-1); $('fwd').onclick = () => nav(1);
 $('next').onclick = () => start(); $('again').onclick = () => start(line.card, line.ref);
-document.addEventListener('keydown', e => { if ($('train').hidden || e.target.closest?.('select,input')) return; if (!$('nav2').hidden && e.key === 'ArrowLeft') nav(-1); else if (!$('nav2').hidden && e.key === 'ArrowRight') nav(1); else if (e.key === 'Enter' && !$('next').hidden && e.target.tagName !== 'BUTTON') start(); });
+document.addEventListener('keydown', e => { if ($('train').hidden || e.target.closest?.('select,input,dialog')) return; if (!$('nav2').hidden && e.key === 'ArrowLeft') nav(-1); else if (!$('nav2').hidden && e.key === 'ArrowRight') nav(1); else if (e.key === 'Enter' && !$('next').hidden && e.target.tagName !== 'BUTTON') start(); });
 
 function count() {
   let d = 0; for (const c of cards.values()) if (isDue(c.id) && inScope(c)) d++;
@@ -257,68 +273,44 @@ function count() {
 }
 function scopes() {
   const o = (v, t) => el('option', { value: v, textContent: t }), g = (l, ...k) => { const x = el('optgroup', { label: l }); x.append(...k); return x; };
-  $('scope').replaceChildren(o('all', 'Todo el repertorio'), o('w', 'Con blancas'), o('b', 'Con negras'), o('fail', 'Mis fallos'), g('Por estudio', ...studies.map(s => o('s:' + s.id, title(s)))));
+  $('scope').replaceChildren(o('all', 'Todo el repertorio'), o('w', 'Con blancas'), o('b', 'Con negras'), o('fail', 'Mis fallos'), g('Por apertura', ...studies.map(s => o('s:' + s.id, title(s)))));
   if (cfg.scope[0] === 'c' && cfg.scope[1] === ':') { const s = study4.get(cfg.scope.slice(2)), c = s?.chapters.find(c => c.id === cfg.scope.slice(2)); if (c) $('scope').append(g('Capítulo', o(cfg.scope, c.name))); else cfg.scope = 'all'; }
   $('scope').value = cfg.scope; if (!$('scope').value) $('scope').value = cfg.scope = 'all';
 }
+const critBtn = () => { $('crit').setAttribute('aria-pressed', !!cfg.solocrit); };
+$('crit').onclick = () => { cfg.solocrit = !cfg.solocrit; saveCfg(); critBtn(); relearn = []; toast(cfg.solocrit ? 'Solo líneas críticas' : 'Todas las líneas'); start(); };
+$('tset').onclick = async () => { const N = a => a.map(x => [x, x]), r = await form('Ajustes del entrenamiento', [{ k: 'depth', t: 'Entrenar hasta la jugada', opts: N([6, 8, 10, 12, 15, 20, 30]), v: cfg.depth }, { k: 'neu', t: 'Posiciones nuevas al día', opts: N([0, 10, 20, 30, 50, 100]), v: cfg.neu }, { k: 'alts', t: 'Mis jugadas alternativas', opts: [[0, 'Solo mi línea principal'], [1, 'Preguntar también las alternativas']], v: +cfg.alts }], 'Guardar', `Ahora entrenas ${cards.size.toLocaleString('es')} posiciones. Cuando se acaban las nuevas, solo repasas.`); if (!r) return; for (const k in r) cfg[k] = +r[k]; saveCfg(); await build(); start(); };
 $('scope').onchange = e => setScope(e.target.value);
 function setScope(v) { cfg.scope = v; relearn = []; scopes(); saveCfg(); view('train'); start(); }
 
 /* ================= Secciones ================= */
-let stale = false;
-const VIEWS = ['login', 'train', 'lines', 'rep', 'stats', 'cta', 'tac', 'pla', 'par', 'inf'];
-let owner = 'ab';
-const cur = (q, f) => document.querySelectorAll(q).forEach(b => f(b) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-async function view(v) {
-  const ap = ['train', 'lines', 'rep', 'stats'].includes(v);
-  for (const s of VIEWS) $(s).hidden = s !== v;
-  $('sub').hidden = !ap; document.querySelector('header h1').classList.toggle('on', !ap); $('tabs').hidden = $('acc').hidden = v === 'login';
-  cur('#sub button', b => b.dataset.v === v); cur('#tabs button', b => b.dataset.m === (ap ? 'ap' : v)); X.exercises.stop();
-  if (v === 'rep') rep(); if (v === 'cta') account(); if (v === 'lines') { if (stale) await build(); showLines(); } if (v === 'stats') { flush(); showStats(); }
-  if (v === 'par') X.games.show(); if (v === 'inf') X.reports.show(); if (v === 'tac') X.exercises.show('tactica'); if (v === 'pla') X.exercises.show('plan');
-  if (v === 'train' && (stale || owner !== 'ab')) { const s = stale, re = owner !== 'ab'; X.board.mount('ab'); stale = false; if (s) { await build(); scopes(); } if (s || re) start(); }
-  $(v).scrollTop = 0;
-}
-document.querySelectorAll('#sub button').forEach(b => b.onclick = () => view(b.dataset.v));
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => view(b.dataset.m === 'ap' ? 'train' : b.dataset.m));
-$('acc').onclick = () => view('cta');
-
-const opts = (id, a, k) => { $(id).replaceChildren(...a.map(x => el('option', { value: x, textContent: x }))); $(id).value = cfg[k]; $(id).onchange = async e => { cfg[k] = +e.target.value; saveCfg(); stale = true; if (k === 'depth') { await build(); depthN(); } }; };
-const depthN = () => { $('depthn').textContent = cards.size.toLocaleString('es') + ' posiciones tuyas en total'; };
-function rep() {
-  opts('depth', [6, 8, 10, 12, 15, 20, 30], 'depth'); opts('neu', [0, 10, 20, 30, 50, 100], 'neu'); depthN();
-  $('alts').value = +cfg.alts; $('alts').onchange = async e => { cfg.alts = +e.target.value; saveCfg(); stale = true; await build(); depthN(); };
-  const open = new Set([...document.querySelectorAll('#studies details[open]')].map(d => d.dataset.id));
-  $('studies').replaceChildren(...studies.map(s => {
-    const n = s.chapters.filter(c => !cfg.off[c.id]).length, d = el('details', { open: open.has(s.id) }); d.dataset.id = s.id;
-    const cnt = el('span', { className: 'soft', textContent: `${n} de ${s.chapters.length} capítulos` });
-    const upd = () => { cnt.textContent = `${s.chapters.filter(c => !cfg.off[c.id]).length} de ${s.chapters.length} capítulos`; };
-    const all = el('input', { type: 'checkbox', checked: n > 0 }); all.onchange = () => { for (const c of s.chapters) if (all.checked) delete cfg.off[c.id]; else cfg.off[c.id] = 1; stale = true; saveCfg(); rep(); };
-    const tr = el('button', { textContent: 'Entrenar', onclick: async () => { if (stale) { stale = false; await build(); } setScope('s:' + s.id); } });
-    d.append(el('summary', {}, el('span', { textContent: title(s) }), cnt), el('div', { className: 'ch' }, el('label', {}, all, 'Estudio completo'), tr),
-      ...s.chapters.map(c => {
-        const i = el('input', { type: 'checkbox', checked: !cfg.off[c.id] }); i.onchange = () => { if (i.checked) delete cfg.off[c.id]; else cfg.off[c.id] = 1; stale = true; saveCfg(); upd(); };
-        const b = el('button', { textContent: sideOf(c) === 'w' ? 'Blancas' : 'Negras', title: 'Cambiar tu color' }); b.onclick = () => { cfg.sides[c.id] = sideOf(c) === 'w' ? 'b' : 'w'; b.textContent = sideOf(c) === 'w' ? 'Blancas' : 'Negras'; stale = true; saveCfg(); };
-        const go = el('button', { textContent: 'Entrenar', onclick: async () => { delete cfg.off[c.id]; await build(); stale = false; setScope('c:' + c.id); } });
-        return el('div', { className: 'ch' }, el('label', {}, i, el('span', { textContent: c.name })), b, go);
-      }));
-    return d;
-  }));
-}
-$('file').onchange = async e => {
-  const files = [...e.target.files]; let out = [];
-  for (const f of files) {
-    $('imp').textContent = `Leyendo ${f.name}…`; await wait(50);
-    try {
-      const got = convertPgn(await f.text()); if (!got.length) throw 0;
-      for (const s of got) {
-        await putStudy(s);
-        out.push(`${title(s)}: ${s.chapters.length} capítulos`);
-      }
-    } catch (x) { out.push(`${f.name}: no he podido leerlo. Tiene que ser el PGN de un estudio de Lichess.`); }
-  }
-  e.target.value = ''; $('imp').textContent = 'Listo. ' + out.join('. '); await build(); stale = true; scopes(); rep();
+const VIEWS = ['login', 'train', 'rep', 'stats', 'cta', 'tac', 'pla', 'exd', 'par', 'inf', 'ana', 'ent'];
+let owner = 'ab', now = 'login', group = 'ap';
+/* Menú de arriba en cada sección */
+const SUB = {
+  ap: ['Aperturas', [['train', 'Entrenar'], ['rep', 'Repertorio'], ['stats', 'Datos']]],
+  tac: ['Táctica', [['tac', 'Entrenar'], ['tac:fallo', 'Fallados'], ['exd:tactica:temas', 'Temas'], ['exd:tactica:datos', 'Datos']]],
+  pla: ['Planes', [['pla', 'Entrenar'], ['pla:fallo', 'Fallados'], ['exd:plan:datos', 'Datos']]],
+  par: ['Partidas', [['par', 'Lista'], ['pos', 'Posición'], ['cargar', 'Cargar'], ['analizar', 'Analizar']]],
+  inf: ['Informes', [['inf:res', 'Resumen'], ['inf:err', 'Errores'], ['inf:ape', 'Aperturas'], ['inf:pro', 'Progreso']]],
 };
+const cur = (q, f) => document.querySelectorAll(q).forEach(b => f(b) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+function menuBar(key) {
+  const S = SUB[group], n = $('sub'); n.hidden = !S || now === 'login'; document.querySelector('header h1').classList.toggle('on', now === 'cta' || now === 'login'); if (!S) return;
+  n.setAttribute('aria-label', S[0]); n.replaceChildren(...S[1].filter(([k]) => k !== 'analizar' || !isPhone).map(([k, t]) => { const b = el('button', { textContent: t, onclick: () => X.go(k) }); if (k === key) b.setAttribute('aria-current', 'page'); return b; }));
+}
+async function view(v, key) {
+  if (v !== 'ana' && X.ana.isOpen()) X.ana.leave();
+  now = v; const G = { train: 'ap', rep: 'ap', stats: 'ap', tac: 'tac', pla: 'pla', par: 'par', ent: 'par', inf: 'inf' }[v]; if (G) group = G; if (v === 'cta') group = '';
+  for (const s of VIEWS) $(s).hidden = s !== v; $('tabs').hidden = $('acc').hidden = v === 'login'; if (v !== 'tac' && v !== 'pla') X.exercises.stop();
+  menuBar(key || (v === 'ana' ? (X.ana.state()?.kind === 'cap' ? 'rep' : X.ana.state()?.kind === 'game' ? 'par' : 'pos') : v === 'inf' ? 'inf:' + X.reports.tab : v)); cur('#tabs button', b => b.dataset.m === group); cur('#acc', () => v === 'cta');
+  if (v === 'rep') { if (stale) await build(); X.book.show(); } if (v === 'cta') account(); if (v === 'stats') { if (stale) await build(); flush(); showStats(); }
+  if (v === 'par') X.games.show(); if (v === 'inf') X.reports.show(); if (v === 'tac') X.exercises.show('tactica'); if (v === 'pla') X.exercises.show('plan');
+  if (v === 'train' && (stale || owner !== 'ab')) { const s = stale, re = owner !== 'ab'; X.board.mount('ab'); if (s) { await build(); scopes(); } if (s || re) start(); }
+  if (v !== 'ana') $(v).scrollTop = 0;
+}
+$('tabs').querySelectorAll('button').forEach(b => b.onclick = () => X.go({ ap: 'train', tac: 'tac', pla: 'pla', par: 'par', inf: 'inf:res' }[b.dataset.m]));
+$('acc').onclick = () => view('cta');
 
 function showStats() {
   const all = [...cards.values()], sn = all.filter(c => stats[c.id]), master = all.filter(c => stats[c.id]?.[0] >= 4).length;
@@ -345,91 +337,30 @@ function showStats() {
 
 /* ================= Lo que comparten las demás secciones ================= */
 const X = {
-  $, el, D, L, wait, title, sideOf, treeOf: ch => treeOf(ch), fenOf: (ch, n) => fenOf(ch, n), studies: () => studies, evals: () => evals, cfg: () => cfg, saveCfg: () => saveCfg(), view: v => view(v), flush: () => flush(),
+  $, el, D, L, wait, title, sideOf, treeOf: ch => treeOf(ch), fenOf: (ch, n) => fenOf(ch, n), studies: () => studies, evals: () => evals, cfg: () => cfg, saveCfg: () => saveCfg(), view: (v, k) => view(v, k), flush: () => flush(), current: () => now, stale: () => { stale = true; X.games.bookChanged(); }, dropTree: id => trees.delete(id), scopes: () => { studyIndex(); scopes(); },
+  trainScope: async v => { if (stale) await build(); setScope(v); }, trainLine: async (ch, end, side) => { delete cfg.off[ch.id]; if (stale || !study4.has(ch.id)) await build(); let n = end; while (n && !(n.t === side && cards.has(side + n.k))) n = n.p; if (!n) return toast('Esta línea no tiene posiciones que entrenar.'); cfg.scope = 'c:' + ch.id; cfg.solocrit = false; critBtn(); scopes(); await view('train'); start(cards.get(side + n.k), { ch, n: cards.get(side + n.k).refs.find(r => r.ch.id === ch.id)?.n || n }); },
+  async go(k) {
+    const [a, b, c] = k.split(':'); if (a === 'pos') return X.ana.free({ tab: 'partidas', title: 'Buscar por posición' }); if (a === 'cargar') { if (now !== 'par') await view('par'); return X.games.loadMenu(); } if (a === 'analizar') { if (now !== 'par') await view('par'); return X.games.run(); }
+    if (a === 'tac' || a === 'pla') { X.exercises.mode(a === 'tac' ? 'tactica' : 'plan', b || ''); return view(a, k); } if (a === 'exd') { X.exercises.panel(b, c); group = b === 'plan' ? 'pla' : 'tac'; return view('exd', k); } if (a === 'inf') { X.reports.tab = b || 'res'; return view('inf', 'inf:' + X.reports.tab); } if (a === 'par') X.games.home(); return view(a);
+  },
   get stats() { return stats; }, dirty: id => { dirty[id] = stats[id]; }, newExercises() {},
   board: {
-    mount(id) { if (owner === id) return; run++; owner = id; canMove = false; onUser = null; $(id).append(B); },
+    mount(id) { if (owner === id) return; run++; shp = []; drawFn = tapFn = null; B.classList.remove('drw'); owner = id; canMove = false; onUser = null; $(id).append(B); },
     set(fen, black, last) { flip = !!black; chess = new Chess(fen); arrow(); draw(last); }, play: u => play(u), arrow: u => arrow(u),
+    shapes(a) { shp = a || []; paintShapes(); }, draw(f) { drawFn = f; B.classList.toggle('drw', !!f); }, onRight(f) { rightFn = (a, b) => { if (owner === 'nb') f(a, b); }; }, tap(f) { tapFn = f; }, icon: p => `<svg viewBox="0 0 40 40">${PIECES[(p === p.toUpperCase() ? 'w' : 'b') + p.toLowerCase()]}</svg>`, raw(map, black) { flip = !!black; shp = []; chess = { board: () => [Object.entries(map).map(([q, p]) => ({ square: q, type: p.toLowerCase(), color: p === p.toUpperCase() ? 'w' : 'b' }))] }; canMove = false; draw(); },
     ask(f) { canMove = !!f; onUser = f; if (!f) pick(null); }, flash(s) { mark('bad', s); setTimeout(() => mark('bad'), 700); },
   },
 };
-X.games = initGames(X); X.exercises = initExercises(X); X.reports = initReports(X);
+X.toast = toast; X.games = initGames(X); X.exercises = initExercises(X); X.reports = initReports(X); X.book = initBook(X); X.ana = initBoard(X); X.sheet = initSheet(X);
 
-/* ================= Líneas con valoración ================= */
-const DEPTH = 18, HOLE_PLY = 24; let halt = null;
+const studyIndex = () => { study4.clear(); for (const s of studies) for (const c of s.chapters) study4.set(c.id, s); };
 const treeOf = ch => { if (!trees.has(ch.id)) trees.set(ch.id, buildTree(ch)); return trees.get(ch.id); };
 const fenOf = (ch, n) => { const us = []; for (let a = n; a.p; a = a.p) us.unshift(a.u); const g = new Chess(ch.fen || START); for (const u of us) g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); return { fen: g.fen(), sans: g.history(), g }; };
-const val = (cp, side) => { const e = el('span', { className: 'val', textContent: evalText(cp), title: evalWord(cp) }); const x = cp == null ? 0 : side === 'w' ? cp : -cp; if (x >= 30) e.classList.add('g'); if (x <= -60) e.classList.add('b'); return e; };
-function showLines() {
-  if (!studies.length) { $('ls').replaceChildren(); $('lc').replaceChildren(el('p', { textContent: 'Todavía no hay estudios. Conecta Lichess en Cuenta.' })); return; }
-  const id = studies.some(s => s.id === $('ls').value) ? $('ls').value : cfg.scope.startsWith('s:') && studies.some(s => s.id === cfg.scope.slice(2)) ? cfg.scope.slice(2) : studies[0].id;
-  $('ls').replaceChildren(...studies.map(s => el('option', { value: s.id, textContent: title(s) }))); $('ls').value = id;
-  const s = studies.find(x => x.id === id), open = new Set([...document.querySelectorAll('#lc details[open]')].map(d => d.dataset.id));
-  $('lc').replaceChildren(...s.chapters.map(ch => {
-    const side = sideOf(ch), root = treeOf(ch), ends = lineEnds(root, side), got = ends.filter(n => evals.has(n.k)).length, tot = treeValue(root, side, evals);
-    const d = el('details'); d.dataset.id = ch.id;
-    d.append(el('summary', {}, el('span', {}, ch.name, el('br'), el('span', { className: 'soft', textContent: `${side === 'w' ? 'Blancas' : 'Negras'} · ${ends.length} ${ends.length === 1 ? 'línea' : 'líneas'}${got < ends.length ? ` · ${got} valoradas` : ''}` })), val(tot, side)));
-    const fill = () => { if (d.dataset.full) return; d.dataset.full = 1; d.append(...lineRows(s, ch, root, side, ends, tot)); };
-    d.addEventListener('toggle', () => d.open && fill()); if (open.has(ch.id)) { fill(); d.open = true; }
-    return d;
-  }));
-}
-function common(rows) { let i = 0; if (rows.length > 1) while (rows[0][i] && rows.every(r => r[i] === rows[0][i])) i++; return i; }
-function lineRows(s, ch, root, side, ends, tot) {
-  const sg = side === 'w' ? 1 : -1, rows = ends.map(n => ({ n, cp: evals.get(n.k)?.cp ?? null, sans: fenOf(ch, n).sans })), c = common(rows.map(r => r.sans));
-  rows.sort((a, b) => (a.cp === null) - (b.cp === null) || (a.cp - b.cp) * sg);
-  const hs = holes(root, side, evals, HOLE_PLY), out = [];
-  if (tot !== null) out.push(el('p', {}, 'Con juego perfecto del rival: ', val(tot, side), ', ' + evalWord(tot) + '.'));
-  if (hs.length) out.push(el('p', { className: 'err', textContent: hs.length === 1 ? 'Un hueco: el rival tiene una jugada mejor que no está en tu estudio.' : hs.length + ' huecos: jugadas mejores del rival que no están en tu estudio.' }),
-    ...hs.slice(0, 10).map(h => { const f = fenOf(ch, h.n), m = f.g.move({ from: h.best.slice(0, 2), to: h.best.slice(2, 4), promotion: h.best[4] }); return el('div', { className: 'ln' }, val(h.cp, side), el('span', {}, el('b', { textContent: seq([m.san], f.sans.length + plyOf(ch.fen)) }), ` tras ${seq(f.sans.slice(-4), Math.max(0, f.sans.length - 4) + plyOf(ch.fen))}`), el('span')); }));
-  if (c) out.push(el('p', { className: 'soft', textContent: 'Todas empiezan por: ' + seq(rows[0].sans.slice(0, c), plyOf(ch.fen)) }));
-  out.push(...rows.map(r => el('div', { className: 'ln' }, val(r.cp, side), el('span', { textContent: r.sans.length > c ? seq(r.sans.slice(c), c + plyOf(ch.fen)) : seq(r.sans, plyOf(ch.fen)) }), el('button', { textContent: 'Entrenar', onclick: () => trainLine(ch, r.n, side) }))));
-  return out;
-}
-/* Entrena una línea concreta, entera hasta la profundidad elegida */
-function trainLine(ch, end, side) { let n = end; while (n && !(n.t === side && cards.has(side + n.k))) n = n.p; if (!n) { $('em').textContent = 'Este capítulo está desactivado en Repertorio.'; return; } view('train').then(() => start(cards.get(side + n.k), { ch, n })); }
-$('ls').onchange = showLines;
-async function runEval(kind) {
-  const s = studies.find(x => x.id === $('ls').value); if (!s || halt) return;
-  const jobs = new Map(); for (const ch of s.chapters) { const side = sideOf(ch), r = treeOf(ch); for (const n of kind === 'ends' ? lineEnds(r, side) : rivalNodes(r, side, HOLE_PLY)) if (!evals.has(n.k)) jobs.set(n.k, { ch, n }); }
-  if (kind === 'holes' && s.chapters.some(ch => lineEnds(treeOf(ch), sideOf(ch)).some(n => !evals.has(n.k)))) { $('em').textContent = 'Primero valora los finales de este estudio.'; return; }
-  if (!jobs.size) { $('em').textContent = 'Este estudio ya está al día.'; return; }
-  halt = { stop: false }; $('ev').disabled = $('ho').disabled = true; $('stop').hidden = false;
-  const list = [...jobs].map(([k, j]) => ({ k, fen: fenOf(j.ch, j.n).fen })), t0 = Date.now(); let buf = new Map(), err = '';
-  $('em').textContent = `Arrancando el motor: ${list.length} posiciones.`;
-  const save = async () => { const b = buf; buf = new Map(); if (b.size) try { await D.saveEvals(b); } catch { err = ' Algunas no se han podido guardar.'; } };
-  try {
-    await evaluate(list, DEPTH, async (k, r, n) => { evals.set(k, r); buf.set(k, r); if (n % 5 === 0 || n === list.length) { const left = Math.round((Date.now() - t0) / n * (list.length - n) / 60000); $('em').textContent = `Analizadas ${n} de ${list.length}. ${left ? 'Quedan unos ' + left + ' min. ' : ''}No cierres la app.`; } if (buf.size >= 40) await save(); }, () => halt.stop);
-    await save(); $('em').textContent = (halt.stop ? 'Parado. Lo analizado queda guardado.' : 'Listo.') + err;
-  } catch (e) { await save(); $('em').textContent = e.message || 'El motor ha fallado.'; }
-  halt = null; $('ev').disabled = $('ho').disabled = false; $('stop').hidden = true; if (!$('lines').hidden) showLines();
-}
-$('ev').onclick = () => runEval('ends'); $('ho').onclick = () => runEval('holes'); $('stop').onclick = () => { if (halt) halt.stop = true; };
-
 /* ================= Cuenta y sincronización ================= */
-async function putStudy(s) {
-  const old = studies.find(x => x.id === s.id); if (old?.alias) s.alias = old.alias;
-  await D.saveStudy(s); for (const c of [...(old?.chapters || []), ...s.chapters]) trees.delete(c.id);
-  if (old) studies[studies.indexOf(old)] = s; else studies.push(s);
-}
 function account() {
-  const u = L.account(); $('uno').value = cfg.nombre || ''; $('uap').value = cfg.apellido || ''; $('who').textContent = user.email; $('lis').textContent = u ? 'Conectado como ' + u + ' en este dispositivo.' : 'Conecta tu cuenta para traer tus estudios, también los privados. La app solo podrá leerlos.';
-  $('lic').textContent = u ? 'Desconectar' : 'Conectar con Lichess'; $('lic').className = u ? '' : 'main'; $('sync').hidden = !u;
+  const u = L.account(); $('uno').value = cfg.nombre || ''; $('uap').value = cfg.apellido || ''; $('who').textContent = user.email; $('lis').textContent = u ? 'Conectado como ' + u + ' en este dispositivo.' : 'Conecta tu cuenta para cargar tus partidas online e importar estudios, también los privados. La app solo podrá leerlos.';
+  $('lic').textContent = u ? 'Desconectar' : 'Conectar con Lichess'; $('lic').className = u ? '' : 'main'; $('cimp').hidden = !u; X.sheet.account(); X.book.remind();
 }
-let syncing = false;
-async function sync(quiet) {
-  if (syncing || !L.account()) return; syncing = true; $('sync').disabled = true; const say2 = t => { $('syn').textContent = t; if (!quiet && !$('train').hidden) $('ctx').textContent = t; };
-  try {
-    const mine = (await L.listStudies()).filter(s => !/^\s*(19|20)\d\d\s*$/.test(s.name)), todo = mine.filter(s => { const o = studies.find(x => x.id === s.id); return !o || !(o.remote_updated >= s.updatedAt); }); let i = 0; const bad = [];
-    for (const s of todo) { say2(`Descargando ${s.name} (${++i} de ${todo.length})…`); const g = convertPgn(await L.studyPgn(s.id)).find(x => x.id === s.id); if (!g?.chapters.length) { bad.push(s.name); continue; } g.name = s.name; g.remote_updated = s.updatedAt; await putStudy(g); }
-    const seen = {}; for (const s of studies) (seen[s.name] ||= []).push(s);
-    for (const g of Object.values(seen)) if (g.length > 1) for (const s of g) if (!s.alias) { const b = s.chapters.filter(c => sideOf(c) === 'b').length; s.alias = `${s.name} (${b * 2 > s.chapters.length ? 'negras' : 'blancas'})`; await D.saveStudy(s); }
-    say2((todo.length ? `Listo: ${todo.length - bad.length} estudios actualizados.` : 'Todo está al día.') + (bad.length ? ' Sin jugadas que leer: ' + bad.join(', ') + '.' : ''));
-    if (todo.length) { studies.sort((a, b) => title(a).localeCompare(title(b))); const was = cards.size; await build(); scopes(); if (!was) start(); else count(); if (!$('lines').hidden) showLines(); X.games.refresh(); }
-  } catch (e) { say2(e.message || 'No se ha podido sincronizar.'); }
-  syncing = false; $('sync').disabled = false; if (!$('cta').hidden) account();
-}
-$('sync').onclick = () => sync();
 for (const [i, k] of [['uno', 'nombre'], ['uap', 'apellido']]) $(i).onchange = e => { cfg[k] = e.target.value.trim(); saveCfg(); $('unm').textContent = 'Guardado.'; };
 $('lic').onclick = async () => { if (L.account()) { await L.disconnect(); account(); } else L.connect(); };
 $('out').onclick = async () => { await flush(); await D.sb.auth.signOut(); location.reload(); };
@@ -447,12 +378,23 @@ async function enter(u, justLinked) {
   user = u; draw(); await view(justLinked ? 'cta' : 'train'); say1('Cargando tu repertorio…'); $('ctx').textContent = '';
   try {
     await load(); await build(); scopes();
-    if (cards.size) start(); else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Conecta tu cuenta de Lichess para traer tus estudios.'; if (!studies.length) view('cta'); } else say1('Trayendo tus estudios de Lichess…');
-    if (justLinked) saveCfg(); X.exercises.ready();
-    Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); }).catch(e => console.error(e)).then(() => sync(cards.size > 0)).then(() => X.games.auto()).then(() => X.games.upgrade()).catch(e => console.error(e));
+    if (cards.size) start(); else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo en Repertorio, o conecta Lichess en Cuenta para importar tus estudios.'; } else { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo o impórtalo de Lichess en Repertorio.'; }
+    if (justLinked) saveCfg(); X.exercises.ready(); critBtn(); X.book.sort(); scopes();
+    Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => X.games.auto()).then(() => X.games.upgrade()).catch(e => console.error(e));
   } catch (e) { say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
+/* Vuelta desde la página que lee planillas: las jugadas llegan en el enlace */
+function fromLink() { const m = location.hash.match(/^#planilla=(.+)$/); if (!m) return; window.history.replaceState(null, '', location.pathname); X.sheet.open(decodeURIComponent(m[1])); }
+window.addEventListener('hashchange', () => user && fromLink());
+/* Al volver a la app: trae lo que hayas cambiado en otro dispositivo */
+let lastSee = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { lastSee = Date.now(); return; } if (!user || Date.now() - lastSee < 20000 || X.ana.isOpen() || document.querySelector('dialog[open]')) return;
+  try { const T = new Map((await D.studyStamps()).map(r => [r.id, r.synced_at])); let ch = false; for (const s of [...studies]) if (!T.has(s.id)) { studies.splice(studies.indexOf(s), 1); ch = true; }
+    for (const [id, t] of T) { const o = studies.find(s => s.id === id); if (o && +new Date(o.synced_at) === +new Date(t)) continue; const r = await D.getStudy(id); if (!r) continue; for (const c of [...(o?.chapters || []), ...r.chapters]) trees.delete(c.id); if (o) studies[studies.indexOf(o)] = r; else studies.push(r); ch = true; }
+    if (ch) { X.book.sort(); X.stale(); X.scopes(); if (!$('rep').hidden) X.book.show(); } } catch {}
+});
 let linked = false, linkErr = ''; try { linked = await L.finishConnect(); } catch (e) { linkErr = e.message; }
 const { data: { session } } = await D.sb.auth.getSession();
-if (session) { await enter(session.user, linked || !!linkErr); if (linkErr) $('syn').textContent = linkErr; } else view('login');
+if (session) { await enter(session.user, linked || !!linkErr); if (linkErr) $('lis').textContent = linkErr; } else view('login');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -26,7 +26,7 @@ export function convertPgn(pgn) {
   return [...studies.values()];
 }
 
-function compact(src, fen) {
+export function compact(src, fen) {
   const c = new Chess(fen || START);
   const first = c.turn();
   const out = []; const stack = []; let depth = 0; // depth: jugadas aplicadas en la rama actual
@@ -35,7 +35,7 @@ function compact(src, fen) {
   let m;
   while ((m = re.exec(src))) {
     if (m[1] !== undefined) {
-      const t = m[1].replace(/\[%[^\]]*\]/g, '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+      const t = m[1].replace(/\[%(?!c[as]l )[^\]]*\]/g, '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
       if (t) out.push('{' + t + '}');
     } else if (m[2]) out.push('$' + m[2]);
     else if (m[3] === '(') {
@@ -114,7 +114,10 @@ export function buildTree(ch) {
   const undos = new Map(); // nodo -> cómo deshacerlo
   const goUp = to => { while (cur !== to) { unapply(st, undos.get(cur)); cur = cur.p; } };
   for (const m of ch.mt.matchAll(/\{([^}]*)\}|\$(\d+)|([()])|([a-h][1-8][a-h][1-8][qrbn]?)/g)) {
-    if (m[1] !== undefined) cur.c += (cur.c ? ' ' : '') + m[1];
+    if (m[1] !== undefined) {
+      const t = m[1].replace(/\[%c[as]l ([^\]]*)\]/g, (_, x) => { (cur.s ||= []).push(...x.split(',').map(y => y.trim()).filter(y => !cur.s?.includes(y))); return ''; }).trim();
+      if (t) cur.c += (cur.c ? '\n' : '') + t;
+    }
     else if (m[2]) (cur.n ||= []).push(+m[2]);
     else if (m[3] === '(') { stack.push(cur); goUp(cur.p); }
     else if (m[3] === ')') {
@@ -129,6 +132,7 @@ export function buildTree(ch) {
   return root;
 }
 
+export const newId = p => p + Array.from(crypto.getRandomValues(new Uint8Array(8)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
 export const isBad = n => !!n.n && n.n.some(x => BAD.has(x));
 /* Tus jugadas válidas en un nodo: la principal y, aparte, las alternativas */
 export function answers(node) {
@@ -161,12 +165,12 @@ export function addCards(cards, ch, root, side, maxPly, withAlts) {
 export const DAYS = [0, 1, 3, 7, 16, 35, 90];
 const DAY = 864e5;
 /* estadística de una pregunta: [nivel, vence, aciertos, fallos, última vez, última jugada errónea] */
-export function grade(s, ok, now, wrong) {
+export function grade(s, ok, now, wrong, soon) {
   s = s ? s.slice() : [0, 0, 0, 0, 0, ''];
   const due = !s[4] || s[1] <= now;
   if (ok) {
     s[2]++;
-    if (due) { s[0] = Math.min(DAYS.length - 1, s[0] + 1); s[1] = dayStart(now + DAYS[s[0]] * DAY); }
+    if (due) { s[0] = Math.min(DAYS.length - 1, s[0] + 1); s[1] = dayStart(now + Math.max(1, DAYS[s[0]] * (soon ? .5 : 1)) * DAY); }
   } else { s[3]++; s[0] = 0; s[1] = now; s[5] = wrong || s[5] || ''; }
   s[4] = now;
   return s;
@@ -181,6 +185,55 @@ export const say = san => (san || '').replace(/[NBRQK]/g, p => ES[p]);
 export const plyOf = fen => { const f = (fen || START).split(' '); return ((+f[5] || 1) - 1) * 2 + (f[1] === 'b' ? 1 : 0); };
 /* 1. e4 c5 2. Cf3 ... ; si empieza el negro: 5... Cf6 6. Ag5 */
 export const seq = (sans, ply = 0) => sans.map((s, i) => { const p = ply + i, n = (p >> 1) + 1; return (p % 2 === 0 ? n + '. ' : i ? '' : n + '... ') + say(s); }).join(' ');
+
+/* ---------- árbol -> compacto ---------- */
+export function toMt(root) {
+  const o = [], tail = n => { if (n.n) for (const x of n.n) o.push('$' + x); const L = (n.s || []).filter(x => x.length === 3), A = (n.s || []).filter(x => x.length === 5), t = (L.length ? `[%csl ${L.join(',')}]` : '') + (A.length ? `[%cal ${A.join(',')}]` : '') + (n.c || '').replace(/[{}]/g, '').trim(); if (t) o.push('{' + t + '}'); };
+  tail(root);
+  const run = n => { while (n.ch.length) { const [a, ...r] = n.ch; o.push(a.u); tail(a); for (const x of r) { o.push('(', x.u); tail(x); run(x); o.push(')'); } n = a; } };
+  run(root); return o.join(' ');
+}
+export const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+export const pathTo = n => { const o = []; for (; n.p; n = n.p) o.unshift(n); return o; };
+export const rootOf = n => { while (n.p) n = n.p; return n; };
+export const walk = (n, f) => { const s = [n]; while (s.length) { const x = s.pop(); f(x); for (let i = x.ch.length; i--;) s.push(x.ch[i]); } };
+/* Añade una jugada al árbol (o devuelve la que ya estaba) */
+export function addMove(n, u, fen) { let x = n.ch.find(c => c.u === u); if (!x) { x = { u, p: n, ch: [], ply: n.ply + 1, t: n.t === 'w' ? 'b' : 'w', n: null, c: '', k: keysOf(fen, pathTo(n).map(a => a.u).concat(u)).at(-1) }; n.ch.push(x); } return x; }
+/* Suma a A lo que B tenga de más, sin quitar nada. Devuelve cuántas jugadas nuevas entran */
+export function mergeTree(A, B) {
+  let k = 0; const st = [[A, B]];
+  while (st.length) {
+    const [a, b] = st.pop(); if (b.c && !a.c.includes(b.c)) a.c += (a.c ? '\n' : '') + b.c; if (b.n && !a.n) a.n = b.n.slice(); if (b.s) a.s = [...new Set([...(a.s || []), ...b.s])];
+    for (const y of b.ch) { let x = a.ch.find(c => c.u === y.u); if (!x) { x = { ...y, p: a, ch: [], c: '', n: null, s: undefined, ply: a.ply + 1 }; a.ch.push(x); k++; } st.push([x, y]); }
+  }
+  return k;
+}
+/* ---------- PGN de salida y de entrada ---------- */
+export const NAG = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!' };
+export function toPgn(root, fen, tags = {}) {
+  const c = new Chess(fen || START), p0 = plyOf(fen), o = [], tail = n => { for (const x of n.n || []) if (x < 200) o.push('$' + x); const L = (n.s || []).filter(x => x.length === 3), A = (n.s || []).filter(x => x.length === 5), t = [L.length && `[%csl ${L.join(',')}]`, A.length && `[%cal ${A.join(',')}]`, (n.c || '').replace(/[{}]/g, '')].filter(Boolean).join(' '); if (t) o.push('{ ' + t + ' }'); return !!t; };
+  const put = (n, f) => { const p = p0 + n.ply - 1, s = c.move(mv(n.u)).san; if (p % 2 === 0) o.push((p >> 1) + 1 + '. ' + s); else o.push((f ? (p >> 1) + 1 + '... ' : '') + s); return tail(n); };
+  const run = (n, f) => { let k = 0; while (n.ch.length) { const [a, ...r] = n.ch; f = put(a, f); k++; if (r.length) { c.undo(); for (const x of r) { o.push('('); const g = put(x, true); run(x, g); c.undo(); o.push(')'); f = true; } c.move(mv(a.u)); } n = a; } while (k--) c.undo(); };
+  const f = tail(root); run(root, f || p0 % 2 === 1 || true);
+  const T = { Event: '?', Site: '?', Date: '????.??.??', Round: '?', White: '?', Black: '?', Result: '*', ...tags }; if (fen) { T.SetUp = '1'; T.FEN = fen; }
+  return Object.entries(T).filter(([, v]) => v != null && v !== '').map(([k, v]) => `[${k} "${String(v).replace(/(["\\])/g, '\\$1')}"]`).join('\n') + '\n\n' + o.join(' ') + ' ' + T.Result + '\n';
+}
+/* Cualquier PGN -> [{h, mt, first, w, b}], con variantes y comentarios */
+export function readPgn(t) {
+  const gs = t.replace(/\r/g, '').split(/(?=^\[Event ")/m).filter(g => g.trim()); const out = [];
+  for (const g of gs) { const head = g.match(/^(?:\s*\[\w+ "[^\n]*\]\s*\n?)+/)?.[0] || '', h = {}; for (const m of head.matchAll(/\[(\w+) "((?:\\.|[^"\\])*)"\]/g)) h[m[1]] = m[2].replace(/\\(.)/g, '$1'); const r = compact(g.slice(head.length), h.FEN); if (r.text) out.push({ h, mt: r.text, w: r.w, b: r.b, first: r.first }); }
+  return out;
+}
+/* ---------- líneas críticas ---------- */
+export const CRIT = 250, NOCRIT = 251;
+export function isCrit(ch, leaf) { for (let a = leaf; a; a = a.p) if (a.n) { if (a.n.includes(CRIT)) return true; if (a.n.includes(NOCRIT)) return false; } return !!ch.crit; }
+export function setCrit(ch, leaf, on) { leaf.n = (leaf.n || []).filter(x => x !== CRIT && x !== NOCRIT); if (isCrit(ch, leaf) !== on) leaf.n.push(on ? CRIT : NOCRIT); if (!leaf.n.length) leaf.n = null; }
+/* Tus posiciones que pertenecen solo a líneas críticas, y la última de cada una */
+export function critNodes(ch, root, side, maxPly) {
+  const S = new Map(); if (!ch.crit && !ch.mt.includes('$250')) return S; const C = new Map(), last = [];
+  for (const e of lineEnds(root, side)) { const c = isCrit(ch, e); let l = null; for (let a = e; a; a = a.p) { const x = C.get(a) || [0, 0]; x[0]++; if (c) x[1]++; C.set(a, x); if (!l && a.t === side && a.ply < maxPly && answers(a).main) l = a; } if (c && l) last.push(l); }
+  for (const [n, [t, k]] of C) if (k && k === t && n.t === side) S.set(n, false); for (const l of last) S.set(l, true); return S;
+}
 
 /* ---------- valoraciones ---------- */
 export const isLeaf = (n, side) => n.t === side ? !answers(n).main : !n.ch.length;

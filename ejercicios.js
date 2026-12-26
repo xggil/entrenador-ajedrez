@@ -7,7 +7,7 @@ const THEMES = { fork: 'doble', pin: 'clavada', discoveredAttack: 'descubierta',
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 
 export function initExercises(X) {
-  const { $, el, D, board } = X, ex = {}; let list = [], cur = null, tok = 0, queue = [], recent = [];
+  const { $, el, D, board } = X, ex = {}; let list = [], cur = null, tok = 0, queue = [], recent = []; const M = { tactica: '', plan: '' };
   const st = id => X.stats['x:' + id], now = () => Date.now(); ex.list = () => list;
   ex.load = async () => { list = await D.loadExercises(); };
   X.newExercises = (gid, rows) => { list = list.filter(x => x.game_id !== gid || x.source !== 'auto').concat(rows); };
@@ -15,10 +15,25 @@ export function initExercises(X) {
   const pickOwn = a => { const f = a.filter(x => !recent.includes(x.id)); const due = f.filter(x => st(x.id) && st(x.id)[1] <= now()).sort((p, q) => weakness(st(q.id)) - weakness(st(p.id)))[0]; if (due) return due; const nw = f.filter(x => !st(x.id)).sort((p, q) => q.priority - p.priority || (q.created_at || '9').localeCompare(p.created_at || '9')); return nw[Math.floor(Math.random() * Math.min(4, nw.length))]; };
   const counts = k => { const a = k === 'tactica' ? list.filter(x => x.kind === k) : own(k); return `${a.filter(x => st(x.id) && st(x.id)[1] <= now()).length} por repasar, ${a.filter(x => !st(x.id)).length} sin hacer`; };
 
+  ex.mode = (k, m) => { M[k] = m; };
+  const isBad = x => { const s = st(x.id); return s && s[3] > 0 && s[0] < 3; };
+  const failed = k => { const a = list.filter(x => x.kind === k && isBad(x)).sort((p, q) => weakness(st(q.id)) - weakness(st(p.id))), f = a.filter(x => !recent.includes(x.id)); return f[0] || a[0]; };
+  /* Pantallas de Temas y Datos */
+  ex.panel = (kind, what) => {
+    const B = $('exb'), T = X.cfg().th || {}, pc = (a, b) => a + b ? Math.round(100 * a / (a + b)) + ' %' : '–';
+    if (what === 'temas') { const pick = k => { if (k) X.cfg().tema = k; else delete X.cfg().tema; queue = []; X.saveCfg(); X.go('tac'); }, on = X.cfg().tema; B.replaceChildren(el('h2', { textContent: 'Elige qué practicar' }), el('p', { className: 'soft', textContent: 'Problemas de Lichess del tema que elijas. El porcentaje es tu acierto a la primera.' }), el('div', { className: 'tms' }, el('button', { onclick: () => pick(''), ariaPressed: !on }, el('b', { textContent: 'Todo mezclado' }), el('span', { className: 'soft', textContent: 'Más de lo que más fallas' })), ...Object.entries(THEMES).sort((a, b) => a[1].localeCompare(b[1])).map(([k, t]) => { const [o, f] = T[k] || [0, 0]; return el('button', { onclick: () => pick(k), ariaPressed: on === k }, el('b', { textContent: t[0].toUpperCase() + t.slice(1) }), el('span', { className: 'soft', textContent: o + f ? `${pc(o, f)} de ${o + f}` : 'sin hacer' })); }))); return; }
+    const a = list.filter(x => x.kind === kind), done = a.filter(x => st(x.id)), sum = i => done.reduce((s, x) => s + st(x.id)[i], 0), ok = sum(2), ko = sum(3), all = Object.values(T).reduce((s, [o, f]) => [s[0] + o, s[1] + f], [0, 0]);
+    const o = [el('div', { className: 'tiles num' }, ...[[done.length, `hechos de ${a.length}`], [pc(ok, ko), 'de acierto'], [a.filter(x => st(x.id) && st(x.id)[1] <= now()).length, 'por repasar'], [a.filter(isBad).length, 'fallados sin dominar']].map(([n, t]) => el('div', {}, el('b', { textContent: n }), t)))];
+    const src = [['auto', 'De tus partidas'], ['claude', 'Preparados por Claude'], ['lichess', 'De Lichess, los que fallaste']]; o.push(el('h2', { textContent: 'Por origen' }), ...src.map(([k, t]) => { const q = a.filter(x => x.source === k); if (!q.length) return ''; const d = q.filter(x => st(x.id)), x = d.reduce((s, z) => s + st(z.id)[2], 0), y = d.reduce((s, z) => s + st(z.id)[3], 0); return row(t, x + y ? x / (x + y) : 0, x + y ? `${pc(x, y)} · ${d.length} de ${q.length}` : `sin hacer, ${q.length}`); }));
+    if (kind === 'tactica') { const th = Object.entries(T).filter(([k, [p, q]]) => THEMES[k] && p + q >= 3).sort((p, q) => p[1][0] / (p[1][0] + p[1][1]) - q[1][0] / (q[1][0] + q[1][1])); o.push(el('h2', { textContent: 'Por tema' }), ...(th.length ? th.map(([k, [p, q]]) => row(THEMES[k], p / (p + q), `${pc(p, q)} de ${p + q}`)) : [el('p', { textContent: 'Aparecerán cuando hayas hecho varios problemas de Lichess.' })])); }
+    B.replaceChildren(...o);
+  };
+  const row = (t, r, x) => { const i = el('i', { className: r < .5 ? 'k' : 'o' }); i.style.width = Math.max(1, r * 100) + '%'; return el('div', { className: 'br' }, el('span', { textContent: t }), el('div', {}, i), el('span', { className: 'num', textContent: x })); };
+
   /* problemas de Lichess: más de los temas que más fallas */
   async function external() {
     if (!queue.length) {
-      const T = X.cfg().th ||= {}, ks = Object.keys(THEMES), w = ks.map(k => { const t = T[k] || [0, 0]; return (t[1] + 1) / (t[0] + t[1] + 2.5); }); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = ks[0]; for (let i = 0; i < ks.length; i++) if ((r -= w[i]) <= 0) { k = ks[i]; break; }
+      const T = X.cfg().th ||= {}, ks = Object.keys(THEMES), w = ks.map(k => { const t = T[k] || [0, 0]; return (t[1] + 1) / (t[0] + t[1] + 2.5); }); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = ks[0]; for (let i = 0; i < ks.length; i++) if ((r -= w[i]) <= 0) { k = ks[i]; break; } if (THEMES[X.cfg().tema]) k = X.cfg().tema;
       const res = await fetch(`https://lichess.org/api/puzzle/batch/${k}?difficulty=${X.cfg().pdif || 'hardest'}&nb=8`); if (!res.ok) throw new Error(res.status === 429 ? 'Lichess pide esperar un minuto.' : 'Lichess no responde.');
       queue = (await res.json()).puzzles.map(conv).filter(p => p && !st(p.id));
     }
@@ -33,17 +48,21 @@ export function initExercises(X) {
   ex.show = async (kind, id) => {
     const p = P(kind), me = ++tok; board.mount(p + 'b'); board.ask(null); $(p + 'c').textContent = counts(kind); $(p + 'n').replaceChildren(); btn(p, 0, 0, 0); $(p + 'q').textContent = 'Buscando ejercicio…'; $(p + 'q').className = 'q'; $(p + 'x').textContent = ''; if (kind === 'plan') $('pv').hidden = $('po').hidden = true;
     let e = id && list.find(x => x.id === id), src = $(p + 's').value;
+    const bad = !id && M[kind] === 'fallo', tema = kind === 'tactica' && !bad && X.cfg().tema; $(p + 's').hidden = bad || !!tema; if (kind === 'tactica') $('tdif').hidden = bad;
+    if (bad) e = failed(kind);
     try {
-      if (!e && kind === 'tactica') { e = src !== 'li' && pickOwn(own(kind)); if (!e && src !== 'mio') e = pickOwn(list.filter(x => x.kind === kind && x.source === 'lichess' && st(x.id) && st(x.id)[1] <= now())) || await external(); if (src === 'mix' && e?.source !== 'lichess' && Math.random() < .4) { const z = await external().catch(() => null); if (z) e = z; } }
-      if (!e && kind === 'plan') { e = src !== 'rep' && pickOwn(own(kind)); if (!e || (src === 'mix' && Math.random() < .3)) e = (src !== 'mio' && fromBook()) || e; }
+      if (!e && tema) e = await external();
+      if (!e && !bad && kind === 'tactica') { e = src !== 'li' && pickOwn(own(kind)); if (!e && src !== 'mio') e = pickOwn(list.filter(x => x.kind === kind && x.source === 'lichess' && st(x.id) && st(x.id)[1] <= now())) || await external(); if (src === 'mix' && e?.source !== 'lichess' && Math.random() < .4) { const z = await external().catch(() => null); if (z) e = z; } }
+      if (!e && !bad && kind === 'plan') { e = src !== 'rep' && pickOwn(own(kind)); if (!e || (src === 'mix' && Math.random() < .3)) e = (src !== 'mio' && fromBook()) || e; }
     } catch (x) { if (me === tok) { $(p + 'q').textContent = 'No he podido traer el problema.'; $(p + 'x').textContent = x.message; btn(p, 0, 1, 0); } return; }
     if (me !== tok) return;
+    if (!e && bad) { board.set(new Chess().fen(), false, null); $(p + 'q').textContent = 'No tienes ejercicios fallados'; $(p + 'x').textContent = 'Cuando falles alguno, lo repites aquí hasta dominarlo.'; return; }
     if (!e) { board.set(new Chess().fen(), false, null); $(p + 'q').textContent = 'No quedan ejercicios aquí por ahora'; $(p + 'x').textContent = kind === 'plan' ? 'Salen al analizar partidas lentas, de lo que cargue Claude y de las líneas del repertorio ya valoradas.' : 'Salen de los errores de tus partidas analizadas. Mientras tanto, elige los de Lichess.'; return; }
     recent = [e.id, ...recent].slice(0, 12); const c = new Chess(e.fen); cur = { e, c, i: 0, t0: now(), ok: true, side: c.turn(), p, me, val: null, bad: '' }; board.set(e.fen, cur.side === 'b', e.data.last); origin(); kind === 'plan' ? askValue() : askMove();
   };
-  function origin() { const { e, p } = cur, g = e.game_id && X.games.list().find(g => g.id === e.game_id); $(p + 'x').textContent = e.source === 'lichess' ? 'Problema de Lichess' : e.source === 'claude' ? 'Preparado por Claude' : e.source === 'rep' ? 'De tu repertorio' : g ? `De tu partida ${X.games.names(g)}` : 'De tus partidas'; }
+  function origin() { const { e, p } = cur, g = e.game_id && X.games.list().find(g => g.id === e.game_id); $(p + 'x').textContent = e.source === 'lichess' ? 'Problema de Lichess' + (THEMES[X.cfg().tema] && !M.tactica ? ': ' + THEMES[X.cfg().tema] : '') : e.source === 'claude' ? 'Preparado por Claude' : e.source === 'rep' ? 'De tu repertorio' : g ? `De tu partida ${X.games.names(g)}` : 'De tus partidas'; }
   const q = (t, c = '') => { $(cur.p + 'q').textContent = t; $(cur.p + 'q').className = 'q ' + c; };
-  const btn = (p, sol, next, more) => { $(p + 'sol').hidden = !sol; $(p + 'more').hidden = !next; if (!more) $(p + 'game').hidden = $(p + 'flag').hidden = true; };
+  const btn = (p, sol, next, more) => { $(p + 'sol').hidden = !sol; $(p + 'more').hidden = !next; $(p + 'an').hidden = !more; if (!more) $(p + 'game').hidden = $(p + 'flag').hidden = true; };
   const who = () => cur.side === 'w' ? 'Juegan blancas' : 'Juegan negras';
 
   /* ---- táctica ---- */
@@ -88,6 +107,7 @@ export function initExercises(X) {
   const lineOf = (fen, us) => { const c = new Chess(fen), o = []; try { for (const u of us) o.push(c.move({ ...mv(u), promotion: u[4] || 'q' }).san); } catch {} return seq(o, plyOf(fen)); };
   for (const [p, k] of [['t', 'tactica'], ['p', 'plan']]) {
     $(p + 'next').onclick = () => ex.show(k); $(p + 'sol').onclick = reveal; $(p + 's').onchange = () => ex.show(k);
+    $(p + 'an').onclick = () => { const { e, side } = cur; X.ana.free({ fen: e.fen, side, moves: (e.data.sol || e.data.pv || []).slice(0, 8), title: 'Ejercicio' }); };
     $(p + 'game').onclick = () => X.games.open(cur.e.game_id, +cur.e.id.match(/:(\d+)r?$/)?.[1] || 0);
     $(p + 'flag').onclick = async () => { const id = cur.e.id; try { await D.flagExercise(id); list = list.filter(x => x.id !== id); $(p + 'x').textContent = 'Marcado como dudoso. No volverá a salir.'; $(p + 'flag').hidden = true; } catch { $(p + 'x').textContent = 'No se ha podido marcar.'; } };
   }
