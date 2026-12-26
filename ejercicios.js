@@ -1,8 +1,8 @@
 // Táctica y Planes. Los ejercicios vienen de tus partidas, de Claude y de la base abierta de Lichess.
-import { Chess } from './chess.js?v=18';
-import { evaluate } from './engine.js?v=18';
-import { win } from './analiza.js?v=18';
-import { say, seq, plyOf, evalText, evalWord, grade, weakness, lineEnds } from './core.js?v=18';
+import { Chess } from './chess.js?v=19';
+import { evaluate } from './engine.js?v=19';
+import { win } from './analiza.js?v=19';
+import { say, seq, plyOf, evalText, evalWord, grade, weakness, lineEnds } from './core.js?v=19';
 const GR = [['+−', 'ventaja decisiva blanca'], ['±', 'ventaja blanca'], ['⩲', 'ligera ventaja blanca'], ['=', 'igualdad'], ['⩱', 'ligera ventaja negra'], ['∓', 'ventaja negra'], ['−+', 'ventaja decisiva negra']];
 const band = cp => { const a = Math.abs(cp), k = a <= 30 ? 0 : a <= 80 ? 1 : a <= 180 ? 2 : 3; return 3 - (cp > 0 ? k : -k); };
 const THEMES = { fork: 'doble', pin: 'clavada', discoveredAttack: 'descubierta', deflection: 'desviación', attraction: 'atracción', intermezzo: 'jugada intermedia', quietMove: 'jugada tranquila', defensiveMove: 'defensa', sacrifice: 'sacrificio', exposedKing: 'rey expuesto', trappedPiece: 'pieza atrapada', zugzwang: 'zugzwang', rookEndgame: 'finales de torre', pawnEndgame: 'finales de peones', middlegame: 'medio juego', endgame: 'finales' };
@@ -97,6 +97,7 @@ export function initExercises(X) {
   function end() {
     const { e, ok } = cur, sans = lineOf(e.fen, e.data.sol); q(ok ? 'Resuelto a la primera' : 'Solución', ok ? 'ok' : ''); if (cur.other) $(cur.p + 'n').textContent = ''; const n = [el('p', { textContent: cur.other ? `${cur.other} también vale. El motor prefiere ${sans}.` : sans })];
     if (e.data.bad) n.push(el('p', { textContent: `En la partida jugaste ${lineOf(e.fen, [e.data.bad])}.` })); if (e.source === 'err') { const id = e.id, gm = X.games.list().find(g => g.id === e.game_id); D.getAnalysis(gm.id).then(a => { const t = a?.notes?.[+id.split(':').at(-1)]; if (t && cur?.e.id === id) $(cur.p + 'n').append(el('p', { className: 'coach', textContent: t })); }).catch(() => {}); } if (e.data.txt) n.push(el('p', { className: 'coach', textContent: e.data.txt }));
+    if (e.game_id) { const x = X.games.list().find(g => g.id === e.game_id)?.errors?.find(z => z.p === +e.id.match(/:(\d+)r?$/)?.[1]); if (x?.nt) n.push(el('p', { className: 'mine' }, el('b', { textContent: 'Qué pensaste: ' }), x.nt)); }
     const th = (e.data.th || []).map(x => THEMES[x] || x); if (th.length) n.push(el('p', { className: 'soft', textContent: 'Temas: ' + th.join(', ') + (e.data.r ? `. Dificultad ${e.data.r}.` : '.') })); $(cur.p + 'n').replaceChildren(...n); finish(ok ? 1 : 0);
     if (e.source === 'lichess') { const T = X.cfg().th ||= {}; for (const k of e.data.th) { T[k] ||= [0, 0]; T[k][ok ? 0 : 1]++; } X.saveCfg(); if (!ok && !list.some(x => x.id === e.id)) { list.push(e); D.saveExercises([{ id: e.id, kind: e.kind, fen: e.fen, data: e.data, source: 'lichess', priority: 0 }]).catch(() => {}); } }
   }

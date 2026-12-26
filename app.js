@@ -1,18 +1,18 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '18' && !location.search.includes('r=18')) location.replace(location.pathname + '?r=18' + location.hash);
-import { Chess } from './chess.js?v=18';
-import { PIECES } from './pieces.js?v=18';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=18';
-import * as D from './data.js?v=18';
-import * as L from './lichess.js?v=18';
-import { initGames } from './partidas.js?v=18';
-import { initExercises } from './ejercicios.js?v=18';
-import { initReports } from './informes.js?v=18';
-import { initBook } from './repertorio.js?v=18';
-import { initBoard } from './tablero.js?v=18';
-import { initTypes } from './errores.js?v=18';
-import { initSheet } from './planilla.js?v=18';
-import { sheet, form, menu, toast } from './ui.js?v=18';
+if (document.documentElement.dataset.v !== '19' && !location.search.includes('r=19')) location.replace(location.pathname + '?r=19' + location.hash);
+import { Chess } from './chess.js?v=19';
+import { PIECES } from './pieces.js?v=19';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, mv, pathTo } from './core.js?v=19';
+import * as D from './data.js?v=19';
+import * as L from './lichess.js?v=19';
+import { initGames } from './partidas.js?v=19';
+import { initExercises } from './ejercicios.js?v=19';
+import { initReports } from './informes.js?v=19';
+import { initBook } from './repertorio.js?v=19';
+import { initBoard } from './tablero.js?v=19';
+import { initTypes } from './errores.js?v=19';
+import { initSheet } from './planilla.js?v=19';
+import { sheet, form, menu, toast } from './ui.js?v=19';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -20,9 +20,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=18';
+import { isPhone } from './partidas.js?v=19';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
-let cfg = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' };
+const DEF = { depth: 10, neu: 30, alts: 0, sides: {}, off: {}, scope: 'all' }; let cfg = JSON.parse(JSON.stringify(DEF));
 
 /* ================= Datos ================= */
 let dirty = {}, dirtyLog = new Set(), saving = null, evals = new Map(), user = null;
@@ -31,7 +31,7 @@ const LS = () => 'pendiente-' + user.id;
 async function load() {
   const r = await D.loadAll();
   studies = r.studies; stats = r.stats; log = r.log; evals = r.evals;
-  cfg = { ...cfg, ...(r.profile.config || {}) }; cfg.sides ||= {}; cfg.off ||= {};
+  cfg = { ...cfg, ...(r.profile.config || {}) }; cfg.sides ||= {}; cfg.off ||= {}; cfg0 = clone(cfg); X.types.rules();
   // respuestas que no llegaron a guardarse la última vez
   try { const o = JSON.parse(localStorage.getItem(LS()) || 'null'); if (o) for (const [k, v] of Object.entries(o)) if (!stats[k] || v[4] > stats[k][4]) dirty[k] = stats[k] = v; } catch {}
 }
@@ -48,8 +48,18 @@ function flush() { return saving ||= (async () => {
     warn('Sin guardar: se reintenta en la próxima línea');
   } finally { saving = null; }
 })(); }
-let cfgT; const prof = () => ({ config: cfg, lichess: L.account() || null, chesscom: cfg.ccuser || null });
-function saveCfg() { clearTimeout(cfgT); cfgT = setTimeout(() => D.saveProfile(prof()).catch(() => warn('Ajustes sin guardar')), 500); }
+/* Ajustes: se guarda solo lo que cambia aquí, sobre lo último que haya guardado cualquier otro dispositivo */
+let cfgT, cfg0 = {}, pushing = null; const clone = o => JSON.parse(JSON.stringify(o ?? {})), plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
+function diff(a, b, path = [], out = []) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const x = a[k], y = b[k]; if (plain(x) && plain(y)) diff(x, y, [...path, k], out); else if (JSON.stringify(x) !== JSON.stringify(y)) out.push([[...path, k], y === undefined ? undefined : JSON.parse(JSON.stringify(y))]); } return out; }
+function apply(o, D2) { for (const [path, v] of D2) { let t = o; for (const k of path.slice(0, -1)) t = plain(t[k]) ? t[k] : (t[k] = {}); const k = path.at(-1); if (v === undefined) delete t[k]; else t[k] = v; } return o; }
+const blend = (t, src) => { for (const k of Object.keys(t)) if (!(k in src)) delete t[k]; for (const k in src) if (plain(t[k]) && plain(src[k])) blend(t[k], src[k]); else t[k] = src[k]; };
+async function syncCfg(push) { // trae los ajustes de otros dispositivos y, si toca, guarda los de aquí
+  if (pushing) await pushing.catch(() => {}); return pushing = (async () => {
+    const mine = diff(cfg0, cfg); if (push && !mine.length && push !== 'todo') return false; const before = clone(cfg), r = { ...DEF, ...(await D.getConfig()) }, m = apply(clone(r), mine);
+    if (push) await D.saveProfile({ config: m, lichess: L.account() || null, chesscom: m.ccuser || null }); const late = diff(before, cfg), ch = JSON.stringify(before) !== JSON.stringify(m); cfg0 = push ? clone(m) : clone(r); blend(cfg, apply(clone(m), late)); if (late.length && push) saveCfg(); X.types.rules(); return ch;
+  })().finally(() => { pushing = null; });
+}
+function saveCfg(all) { clearTimeout(cfgT); cfgT = setTimeout(() => syncCfg(all || true).then(() => warn('')).catch(() => { warn('Ajustes sin guardar'); cfgT = setTimeout(() => saveCfg(all), 15000); }), 500); }
 let warnT = ''; const warn = t => { if (t !== warnT) { warnT = t; count(); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden && user) flush(); });
 
@@ -385,7 +395,7 @@ async function enter(u, justLinked) {
   try {
     await load(); await build(); scopes();
     if (cards.size) start(); else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo en Repertorio, o conecta Lichess en Cuenta para importar tus estudios.'; } else { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo o impórtalo de Lichess en Repertorio.'; }
-    if (justLinked) saveCfg(); X.exercises.ready(); critBtn(); X.book.sort(); scopes();
+    if (justLinked) saveCfg('todo'); X.exercises.ready(); critBtn(); X.book.sort(); scopes();
     Promise.all([X.games.load(), X.exercises.load(), X.reports.load()]).then(() => { const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).catch(e => console.error(e));
   } catch (e) { say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
@@ -396,6 +406,7 @@ window.addEventListener('hashchange', () => user && fromLink());
 let lastSee = Date.now();
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { lastSee = Date.now(); return; } if (!user || Date.now() - lastSee < 20000 || X.ana.isOpen() || document.querySelector('dialog[open]')) return;
+  syncCfg(false).then(ch => { if (!ch || document.querySelector('dialog[open]')) return; if (now === 'cta' && !document.activeElement?.matches('input')) account(); if (now === 'inf') X.reports.show(); }).catch(() => {});
   try { const T = new Map((await D.studyStamps()).map(r => [r.id, r.synced_at])); let ch = false; for (const s of [...studies]) if (!T.has(s.id)) { studies.splice(studies.indexOf(s), 1); ch = true; }
     for (const [id, t] of T) { const o = studies.find(s => s.id === id); if (o && +new Date(o.synced_at) === +new Date(t)) continue; const r = await D.getStudy(id); if (!r) continue; for (const c of [...(o?.chapters || []), ...r.chapters]) trees.delete(c.id); if (o) studies[studies.indexOf(o)] = r; else studies.push(r); ch = true; }
     if (ch) { X.book.sort(); X.stale(); X.scopes(); if (!$('rep').hidden) X.book.show(); } } catch {}

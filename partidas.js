@@ -1,10 +1,10 @@
 // Partidas: carga, análisis en el ordenador, lista, visor y cruce con el repertorio.
-import { Chess } from './chess.js?v=18';
-import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=18';
-import * as I from './importa.js?v=18';
-import { analyse, positions, summarize } from './analiza.js?v=18';
-import { typeAll } from './errores.js?v=18';
-import { menu, form, confirmar, sheet, toast } from './ui.js?v=18';
+import { Chess } from './chess.js?v=19';
+import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=19';
+import * as I from './importa.js?v=19';
+import { analyse, positions, summarize } from './analiza.js?v=19';
+import { typeAll } from './errores.js?v=19';
+import { menu, form, confirmar, sheet, toast } from './ui.js?v=19';
 export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
 export function initGames(X) {
@@ -134,6 +134,7 @@ export function initGames(X) {
       if (halt.stop) break; const tag = `${n + 1} de ${todo.length}: ${pg.names(g)}`; tell(one ? 'Analizando… 0 %' : 'Analizando ' + tag);
       try {
         const r = await analyse(g, () => halt.stop, f => { tell(one ? `Analizando… ${Math.round(f * 100)} %` : `Analizando ${tag} (${Math.round(f * 100)} %)` + (n ? `. Quedan unos ${Math.max(1, Math.round((Date.now() - t0) / n * (todo.length - n) / 60000))} min` : '')); }); if (!r) break;
+        const lost = (g.errors || []).filter(x => x.nt && !r.errors.some(y => y.p === x.p && y.u === x.u)); if (lost.length) { const t = buildTree({ fen: g.fen || '', mt: (await D.getMt(g.id)) || g.moves }); for (const x of lost) { let n = t; for (let i = 0; i <= x.p && n.ch[0]; i++) n = n.ch[0]; n.c = [n.c, x.nt].filter(Boolean).join('\n'); } await D.updateGame(g.id, { mt: toMt(t) }); g.noted = true; }
         await D.dropGameExercises(g.id); if (r.exercises.length) await D.saveExercises(r.exercises); await D.updateGame(g.id, { status: 'analizada', summary: r.summary, errors: r.errors, analysis: r.analysis, analysed_at: new Date().toISOString() });
         Object.assign(g, { status: 'analizada', summary: r.summary, errors: r.errors, cps: r.analysis.e.map(x => x[0]) }); X.newExercises(g.id, r.exercises); ex += r.exercises.length; n++; if (!$('par').hidden) rows();
       } catch (e) { console.error(e); if (++err > 2) { $('gm').textContent = 'El análisis ha fallado: ' + (e.message || 'error del motor') + '.'; break; } }
@@ -210,14 +211,21 @@ export function initGames(X) {
 
   /* ---- una partida ---- */
   pg.open = (id, ply, tab) => { const g = games.find(x => x.id === id); if (g) return X.ana.game(g, ply, tab); };
+  /* Cabecera del visor: resultado, jugadores con Elo y, debajo, si es online, torneo y fecha */
+  pg.head = g => { const res = el('b', { className: 'rs r' + mine(g) + (g.result === '1/2-1/2' ? ' ta' : ''), textContent: g.result || '–', title: g.result ? '' : 'Sin resultado: toca para ponerlo' }), l = nameLine(g); l.querySelectorAll(':scope > span:not(.gu)').forEach((x, i) => { if (!(i ? g.black_elo : g.white_elo)) x.append(el('span', { className: 'el no', textContent: ' (Elo)' })); }); const ev = g.kind === 'lenta' ? evName(g) || 'Presencial' : ['Online', g.event, g.tc].filter(Boolean).join(' '); return el('span', { className: 'ghd' }, res, l, el('span', { className: 'gmt' }, icon(g), ` ${ev} · ${date(g)}`, el('span', { className: 'pen', innerHTML: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 13l.7-3L11 2.7l2.3 2.3L6 12.3z"/></svg>' }))); };
+  /* La partida ha cambiado de jugadas o de datos */
+  pg.replaced = (g, d) => { Object.assign(g, d); if (d.analysis !== undefined) g.cps = d.analysis?.e.map(x => x[0]) || null; delete g.analysis; delete g._d; delete g._h; delete g._b; order(); };
   const open = g => X.ana.game(g); pg.nameLine = nameLine; pg.fit = fit; pg.chips = chips; pg.accBar = accBar; pg.val = val; pg.devLabel = devLabel; pg.tip = tip;
   pg.about = g => [g.result || 'sin resultado', date(g), g.event, g.tc, g.opening].filter(Boolean).join(' · ');
   /* Corregir, analizar de nuevo o borrar: al tocar los nombres. Devuelve lo que hay que hacer después */
   pg.edit = async g => {
-    const ph = g.kind === 'lenta', v = await menu(pg.names(g), [ph && ['Corregir datos', 'data'], ph && ['Corregir jugadas', 'mov'], ['Cambiar mi color', 'col'], g.status === 'analizada' && ['Analizar de nuevo', 'run'], g.url && ['Abrir el original', 'url'], ['Borrar partida', 'del', 'err']]), bad = () => { toast('No se ha podido guardar.'); return null; };
+    const ph = g.kind === 'lenta', bad = () => { toast('No se ha podido guardar.'); return null; }, I = {}, uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y)), dl = (id, a) => el('datalist', { id }, ...a.map(value => el('option', { value }))), f = (k, t, i, v) => { I[k] = i; i.value = v ?? ''; return el('label', { className: 'fld' }, t, i); }, inp = (type = 'text', list) => { const i = el('input', { type }); if (list) i.setAttribute('list', list); if (type === 'number') { i.min = 0; i.max = 3500; } i.autocomplete = 'off'; return i; };
+    const res = el('div', { className: 'seg3' }, ...[['1-0', '1-0'], ['1/2-1/2', '½-½'], ['0-1', '0-1'], ['', 'Sin resultado']].map(([r, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { res.v = r; res.querySelectorAll('button').forEach(z => z.setAttribute('aria-pressed', z === b)); } }); b.setAttribute('aria-pressed', (g.result || '') === r); return b; })); res.v = g.result || '';
+    const data = ph ? [el('div', { className: 'fld' }, 'Resultado', res), el('div', { className: 'two' }, f('white', 'Blancas', inp('text', 'dlj'), g.white), f('white_elo', 'Elo', inp('number'), g.white_elo)), el('div', { className: 'two' }, f('black', 'Negras', inp('text', 'dlj'), g.black), f('black_elo', 'Elo', inp('number'), g.black_elo)), f('event', 'Torneo', inp('text', 'dlt'), evName(g)), f('d', 'Fecha', inp('date'), (g.played_at || '').slice(0, 10)), dl('dlj', uniq(games.filter(x => x.kind === 'lenta').flatMap(x => [x.white, x.black]))), dl('dlt', uniq(games.map(evName)))] : [];
+    const more = [ph && ['Corregir jugadas', 'mov'], ['Cambiar mi color', 'col'], g.status === 'analizada' && ['Analizar de nuevo', 'run'], g.url && ['Abrir el original', 'url'], ['Borrar partida', 'del', 'err']].filter(Boolean).map(([t, v, c]) => el('button', { type: 'button', className: 'mi ' + (c || ''), textContent: t, onclick: e => e.target.closest('dialog').end(v) })), v = await sheet(ph ? 'Datos de la partida' : pg.names(g), [...data, ...more], ph ? [['Cancelar', null], ['Guardar', 'data', 'main']] : [], ph ? 'wide' : '');
     if (v === 'run') return 'run'; if (v === 'url') window.open(g.url, '_blank', 'noopener'); if (v === 'mov') { X.sheet.edit(g); return null; }
     if (v === 'col') { const c2 = g.color === 'w' ? 'b' : 'w', d = { color: c2 }, a = g.status === 'analizada' ? await D.getAnalysis(g.id).catch(() => null) : null; if (g.status === 'analizada' && !a) return bad(); if (a) { const h = { ...g, color: c2 }, P = positions(h), r = summarize(h, a.e, P); d.summary = r.summary; d.errors = typeAll(h, P, r.errors, a.e, a.pv); } return D.updateGame(g.id, d).then(() => { if (a) D.dropGameExercises(g.id).then(() => X.newExercises(g.id, [])).catch(() => {}); Object.assign(g, d); delete g._d; IX = null; return 'open'; }).catch(bad); }
-    if (v === 'data') { const r = await form('Datos de la partida', [{ k: 'white', t: 'Blancas', v: g.white }, { k: 'white_elo', t: 'Elo blancas', type: 'number', v: g.white_elo || '' }, { k: 'black', t: 'Negras', v: g.black }, { k: 'black_elo', t: 'Elo negras', type: 'number', v: g.black_elo || '' }, { k: 'result', t: 'Resultado', opts: [['', 'Sin resultado'], ['1-0', '1-0'], ['0-1', '0-1'], ['1/2-1/2', 'Tablas']], v: g.result || '' }, { k: 'event', t: 'Torneo', v: evName(g) }, { k: 'd', t: 'Fecha', type: 'date', v: (g.played_at || '').slice(0, 10) }]); if (r) { const d = { white: r.white || 'Rival', black: r.black || 'Rival', white_elo: +r.white_elo || null, black_elo: +r.black_elo || null, result: r.result || null, event: r.event || null, played_at: r.d ? r.d + 'T12:00:00Z' : null }; return D.updateGame(g.id, d).then(() => { Object.assign(g, d); delete g._h; order(); return 'open'; }).catch(bad); } }
+    if (v === 'data') { const x = k => I[k].value.trim(), d = { white: x('white') || 'Rival', black: x('black') || 'Rival', white_elo: +x('white_elo') || null, black_elo: +x('black_elo') || null, result: res.v || null, event: x('event') || (evName(g) ? null : g.event), played_at: x('d') ? ((g.played_at || '').slice(0, 10) === x('d') ? g.played_at : x('d') + 'T12:00:00Z') : null }, was = Object.fromEntries(Object.keys(d).map(k => [k, g[k] ?? null])); if (JSON.stringify(d) === JSON.stringify(was)) return null; return D.updateGame(g.id, d).then(() => { pg.replaced(g, d); toast('Guardado'); return { undo: async () => { await D.updateGame(g.id, was); pg.replaced(g, was); toast('Deshecho'); } }; }).catch(bad); }
     if (v === 'del' && await confirmar('Borrar partida', `Se borra ${pg.names(g)} con su análisis, tus notas y sus ejercicios. No se puede deshacer.`, 'Borrar')) return D.deleteGame(g.id).then(() => { games = games.filter(x => x !== g); IX = null; X.newExercises(g.id, []); return 'gone'; }).catch(bad);
     return null;
   };

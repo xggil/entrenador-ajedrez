@@ -1,5 +1,5 @@
 // Tipos de error: qué falló en cada jugada mala. Reglas sobre el tablero, la línea buena y el castigo; no usa el motor.
-import { Chess } from './chess.js?v=18';
+import { Chess } from './chess.js?v=19';
 export const VER = 1;
 export const FAM = { T: 'Táctica', C: 'Cambios', P: 'Peones y casillas', Z: 'Piezas', R: 'Rey', L: 'Plan', F: 'Final', X: 'Sin causa clara', M: 'Míos' };
 /* id: [familia, nombre, descripción] */
@@ -50,8 +50,8 @@ const slide = (c, from, me) => { const p = c.get(from); return p && 'brq'.includ
 function pinned(c, s, col) { const k = list(c).find(x => x.color === col && x.type === 'k').square, t = new Chess(c.fen()); const p = t.remove(s); return p && att(t, k, oth(col)).length > att(c, k, oth(col)).length; }
 
 /* Devuelve los tipos, el primero es el principal. a, b: valoración antes y después, desde blancas */
-export function classify({ fen, u, best, ref, a, b, phase, prev }) {
-  const c0 = new Chess(fen), me = c0.turn(), op = oth(me), s = me === 'w' ? 1 : -1, A = a * s, B = b * s, c1 = new Chess(fen), m = c1.move(mv(u)), out = [], add = t => { if (!out.includes(t)) out.push(t); };
+export function classify({ fen, u, best, ref, a, b, phase, prev, dead }) {
+  const c0 = new Chess(fen), me = c0.turn(), op = oth(me), s = me === 'w' ? 1 : -1, A = a * s, B = b * s, c1 = new Chess(fen), m = c1.move(mv(u)), out = [], add = t => { if (!out.includes(t) && !(t !== 'x' && dead?.has(t))) out.push(t); };
   let bm = null; try { bm = new Chess(fen).move(mv(best[0])); } catch {}
   const f1 = c1.fen(), R = follow(f1, ref, me), G = follow(fen, best, me), r1 = R.st[0], lost = -(R.d + (m.captured ? VAL[m.captured] : 0)), gain = G.d, drop = A - B, fits = p => p < 2 || drop >= 40 * p, sw = m.captured && r1?.captured && r1.to === m.to, late = list(c0).filter(p => 'nbrq'.includes(p.type)).length, mine = R.st.filter((_, i) => i % 2 === 0);
   let threat = false; if (r1 && !c0.inCheck()) try { const q = new Chess(flip(fen)), x = q.move(mv(ref[0])); threat = !!x && r1.to !== m.to && r1.from !== m.to && (x.captured || '') === (r1.captured || ''); } catch {}
@@ -124,3 +124,20 @@ export function classify({ fen, u, best, ref, a, b, phase, prev }) {
 /* Escalones de ventaja, desde tu lado */
 export const ADV = ['Ganando', 'Mejor', 'Igualado', 'Peor', 'Perdiendo'];
 export const adv = x => x >= 180 ? 0 : x >= 60 ? 1 : x > -60 ? 2 : x > -180 ? 3 : 4;
+/* Condiciones de los tipos propios */
+export const COND = {
+  f: ['Fase', [['0', 'Apertura'], ['1', 'Medio juego'], ['2', 'Final']]],
+  m: ['Pieza que mueves', [['p', 'Peón'], ['n', 'Caballo'], ['b', 'Alfil'], ['r', 'Torre'], ['q', 'Dama'], ['k', 'Rey']]],
+  j: ['Jugada', [['cambio', 'Cambio de piezas'], ['damas', 'Cambio de damas'], ['captura', 'Captura'], ['no', 'No captura']]],
+  v: ['Ventaja previa', ADV.map((t, i) => [String(i), t])],
+  n: ['Momento', [['1', 'Jugadas 1 a 10'], ['2', '11 a 20'], ['3', '21 a 30'], ['4', '31 a 40'], ['5', '41 o más']]],
+  g: ['Gravedad', [['6', 'Dudosa'], ['2', 'Mala'], ['4', 'Muy mala']]],
+};
+/* Datos de un error para comprobar las condiciones. P: posiciones de la partida */
+export function facts(P, x, color) {
+  /* Cambio: en la jugada, la respuesta y la siguiente, cada bando pierde una pieza de valor parecido */
+  const c = new Chess(P.fens[x.p]), m = c.move(mv(x.u)), cnt = f => { const o = { w: {}, b: {} }; for (const z of f.split(' ')[0]) if (/[nbrq]/i.test(z)) { const t = o[z < 'a' ? 'w' : 'b'], k = z.toLowerCase(); t[k] = (t[k] || 0) + 1; } return o; }, A = cnt(P.fens[x.p]), B = cnt(P.fens[Math.min(P.fens.length - 1, x.p + 3)]), lost = q => 'nbrq'.split('').reduce((v, k) => v + Math.max(0, (A[q][k] || 0) - (B[q][k] || 0)) * VAL[k], 0), lw = lost('w'), lb = lost('b'), tr = lw > 0 && lb > 0 && Math.abs(lw - lb) <= 1, qs = tr && A.w.q && A.b.q && !B.w.q && !B.b.q, no = (x.p >> 1) + 1;
+  return { f: String(x.f), m: x.m, j: [tr && 'cambio', qs && 'damas', m.captured ? 'captura' : 'no'].filter(Boolean), v: String(adv(x.a * (color === 'w' ? 1 : -1))), n: String(no <= 10 ? 1 : no <= 20 ? 2 : no <= 30 ? 3 : no <= 40 ? 4 : 5), g: String(x.g) };
+}
+export const fitsCond = (cond, F2) => Object.entries(cond || {}).every(([k, L]) => k === 'de' || !L?.length || (Array.isArray(F2[k]) ? F2[k].some(z => L.includes(z)) : L.includes(F2[k])));
+export const hasCond = c => Object.entries(c || {}).some(([k, L]) => k !== 'de' && L?.length);

@@ -1,5 +1,5 @@
 // Lectura y escritura en Supabase. La app trabaja con [nivel, vence, aciertos, fallos, última vez, última errónea].
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=18';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=19';
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
 const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
 async function all(table, cols, key) { const out = []; for (let i = 0; ; i += 1000) { const r = await must(sb.from(table).select(cols).order(key).range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; } }
@@ -18,6 +18,7 @@ export async function loadAll() {
 const up = async (t, rows) => { for (let i = 0; i < rows.length; i += 500) await must(sb.from(t).upsert(rows.slice(i, i + 500))); };
 export const saveProgress = o => up('progress', Object.entries(o).map(([card, s]) => ({ card, level: s[0], due: new Date(s[1]).toISOString(), ok: s[2], ko: s[3], last_at: new Date(s[4]).toISOString(), last_wrong: s[5] || null })));
 export const saveDay = (day, d) => up('daily', [{ day, ok: d[0], ko: d[1], fresh: d[2] }]);
+export const getConfig = async () => (await must(sb.from('profiles').select('config').maybeSingle()))?.config || {};
 export const saveProfile = p => up('profiles', [p]);
 /* Guarda si nadie lo ha cambiado desde otro dispositivo; si no, devuelve la versión que hay */
 export async function saveStudySafe(s) {
