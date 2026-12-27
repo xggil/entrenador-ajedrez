@@ -1,7 +1,7 @@
-# Baja la lista oficial de la FIDE cada mes y la deja, en trozos, en la rama «fide». La app la lee de ahí.
+# Cada día mira si falta la lista de este mes; si falta, baja la oficial de la FIDE y la deja, en trozos, en la rama «fide». La app la lee de ahí.
 name: Lista FIDE
 on:
-  schedule: [{ cron: '23 5 2,4,7,11 * *' }]
+  schedule: [{ cron: '23 5 * * *' }]
   workflow_dispatch:
   push: { branches: [main], paths: ['.github/workflows/fide.yml'] }
 permissions: { contents: write }
@@ -13,7 +13,8 @@ jobs:
     steps:
       - name: Bajar y partir
         run: |
-          curl -4 -fL --retry 12 --retry-all-errors --retry-delay 15 --connect-timeout 20 --speed-limit 30000 --speed-time 20 -m 240 -sS -A "Mozilla/5.0" -o l.zip https://ratings.fide.com/download/standard_rating_list.zip
+          if [ "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/fide/info.json | python3 -c 'import json,sys;print(json.load(sys.stdin)["ym"])' || true)" = "$(date +%Y%m)" ] && [ "${{ github.event_name }}" = schedule ]; then echo "Ya está la de este mes"; exit 0; fi
+          curl -fL --retry 3 --retry-all-errors --retry-delay 20 --connect-timeout 20 --speed-limit 30000 --speed-time 20 -m 240 -sS -A "Mozilla/5.0" -o l.zip https://ratings.fide.com/download/standard_rating_list.zip
           unzip -o -q l.zip
           cat > p.py <<'P'
           import json,unicodedata,re,collections,os,datetime
@@ -34,6 +35,7 @@ jobs:
           python3 p.py
       - name: Guardar
         run: |
+          [ -f d/info.json ] || exit 0
           cd d && echo "Lista oficial de la FIDE (ratings.fide.com), partida por las dos primeras letras del nombre. Se rehace sola cada mes." > README.md
           git init -q && git checkout -q -b fide && git add . && git -c user.name="app" -c user.email="app@users.noreply.github.com" commit -qm "Lista FIDE"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fide
