@@ -1,8 +1,8 @@
 // Partidas metidas a mano, pegadas o leídas de la foto de una planilla. La app comprueba que cada jugada sea legal.
-import { Chess } from './chess.js?v=31';
-import { START, readPgn, buildTree, toMt, mergeTree, mv, say, seq, newId } from './core.js?v=31';
-import { LECTOR } from './config.js?v=31';
-import { el, menu, toast, confirmar } from './ui.js?v=31';
+import { Chess } from './chess.js?v=32';
+import { START, readPgn, buildTree, toMt, mergeTree, mv, say, seq, newId } from './core.js?v=32';
+import { LECTOR } from './config.js?v=32';
+import { el, menu, toast, confirmar } from './ui.js?v=32';
 
 const PROMPT = `Esta foto es la planilla de una partida de ajedrez escrita a mano, seguramente en español (R=rey, D=dama, T=torre, A=alfil, C=caballo).
 Transcribe todas las jugadas en orden. Comprueba que cada una sea legal en la posición; si la letra admite varias lecturas, elige la que encaje con la posición y con las jugadas siguientes. Si aun así dudas, añade (?) justo detrás de esa jugada. No inventes jugadas: si una es ilegible, escribe [?].
@@ -88,9 +88,9 @@ export function initSheet(X) {
   $('esv').onclick = async () => {
     const S = $('est'), mvs = E.moves.map(m => m.u).join(' '); if (stuck() && !await confirmar('Quedan jugadas sin leer', `Se guardarán las ${E.moves.length} primeras medias jugadas y se perderá el resto.`, 'Guardar así')) return;
     if (E.g) { const g = E.g; if (mvs === g.moves) return X.games.open(g.id); const d = { moves: mvs, clocks: null, status: 'pendiente', summary: null, errors: null, analysis: null }; try { const old = await D.getMt(g.id); if (old) { const r = buildTree({ fen: g.fen || '', mt: mvs }); mergeTree(r, buildTree({ fen: g.fen || '', mt: old })); d.mt = toMt(r); } await D.updateGame(g.id, d); await D.dropGameExercises(g.id); X.newExercises(g.id, []); delete d.mt; delete d.analysis; Object.assign(g, d, { cps: null }); X.games.touched(g); E = null; X.games.open(g.id); } catch (e) { console.error(e); S.textContent = 'No se ha podido guardar.'; } return; }
-    const own = [cfg().nombre, cfg().apellido].filter(Boolean).join(' ') || 'Yo', me = X.games.isMe, H = E.h, f0 = E.f || { white: me(H.white) ? own : H.white || '', black: me(H.black) && !me(H.white) ? own : H.black || '', white_elo: H.we || (me(H.white) ? X.games.lastElo() : ''), black_elo: H.be || (me(H.black) ? X.games.lastElo() : ''), result: ['1-0', '0-1', '1/2-1/2'].includes(H.result) ? H.result : null, event: H.event || '', round: H.round || '', d: H.date || new Date().toISOString().slice(0, 10) };
+    const own = [cfg().nombre, cfg().apellido].filter(Boolean).join(' ') || 'Yo', me = X.games.isMe, H = E.h, f0 = E.f || { white: me(H.white) ? own : H.white || '', black: me(H.black) && !me(H.white) ? own : H.black || '', white_elo: H.we || (me(H.white) ? X.games.lastElo() : ''), black_elo: H.be || (me(H.black) ? X.games.lastElo() : ''), result: ['1-0', '0-1', '1/2-1/2'].includes(H.result) ? H.result : null, event: H.event || '', round: H.round || '', d: H.date || new Date().toISOString().slice(0, 10), look: true };
     const r = await X.games.dataSheet(f0, 'Datos de la partida', 'Guardar partida'); if (!r) return; E.f = r; keep();
-    const g = { id: newId('p-'), source: 'propia', kind: 'lenta', played_at: r.d ? r.d + 'T12:00:00Z' : null, white: r.white || 'Rival', black: r.black || 'Rival', white_elo: r.white_elo, black_elo: r.black_elo, color: r.color, result: r.result, tc: null, event: r.event, round: r.round, opening: null, url: null, fen: E.fen || null, moves: mvs, clocks: null, status: 'pendiente', summary: null, errors: null, mt: E.mt };
+    const g = { id: newId('p-'), source: 'propia', kind: 'lenta', played_at: r.d ? r.d + 'T12:00:00Z' : null, white: r.white || 'Rival', black: r.black || 'Rival', white_elo: r.white_elo, black_elo: r.black_elo, white_fid: r.white_fid, black_fid: r.black_fid, color: r.color, result: r.result, tc: null, event: r.event, round: r.round, opening: null, url: null, fen: E.fen || null, moves: mvs, clocks: null, status: 'pendiente', summary: null, errors: null, mt: E.mt };
     try { const same = X.games.same(g); if (same) { if (await confirmar('Ya tienes esta partida', `Tiene las mismas jugadas que ${X.games.names(same)}, así que no se guarda otra vez.`, 'Abrir la que tengo')) { E = null; clear(); X.games.open(same.id); } return; } await X.games.add(g); E = null; clear(); toast('Partida guardada'); X.games.open(g.id); } catch (e) { console.error(e); S.textContent = 'No se ha podido guardar. Comprueba la conexión.'; }
   };
 

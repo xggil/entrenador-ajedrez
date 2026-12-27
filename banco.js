@@ -1,5 +1,5 @@
 // Base común de problemas de táctica: bloques compartidos por todos. Se guardan en el dispositivo y solo se bajan los nuevos.
-import { sb } from './data.js?v=31';
+import { sb } from './data.js?v=32';
 const db = () => new Promise((ok, ko) => { const r = indexedDB.open('ajedrez-banco', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 const rq = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 let P = null;

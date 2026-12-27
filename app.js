@@ -1,25 +1,26 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '31' && !location.search.includes('r=31')) location.replace(location.pathname + '?r=31' + location.hash);
-import { Chess } from './chess.js?v=31';
-import { PIECES } from './pieces.js?v=31';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=31';
-import { evaluate } from './engine.js?v=31';
-import { win } from './analiza.js?v=31';
-import { calm, evTag, line as pvLine } from './ficha.js?v=31';
-import * as D from './data.js?v=31';
-import * as L from './lichess.js?v=31';
-import { initGames } from './partidas.js?v=31';
-import { initExercises } from './ejercicios.js?v=31';
-import { initReports } from './informes.js?v=31';
-import { initBook } from './repertorio.js?v=31';
-import { initBoard } from './tablero.js?v=31';
-import { initTypes } from './errores.js?v=31';
-import { initSheet } from './planilla.js?v=31';
-import { sheet, form, menu, toast } from './ui.js?v=31';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=31';
-import { okko } from './graficos.js?v=31';
-import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=31';
-import { fideSync } from './fide.js?v=31';
+if (document.documentElement.dataset.v !== '32' && !location.search.includes('r=32')) location.replace(location.pathname + '?r=32' + location.hash);
+import { Chess } from './chess.js?v=32';
+import { PIECES } from './pieces.js?v=32';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=32';
+import { evaluate } from './engine.js?v=32';
+import { win } from './analiza.js?v=32';
+import { calm, evTag, line as pvLine } from './ficha.js?v=32';
+import * as D from './data.js?v=32';
+import * as L from './lichess.js?v=32';
+import { initGames } from './partidas.js?v=32';
+import { initExercises } from './ejercicios.js?v=32';
+import { initReports } from './informes.js?v=32';
+import { initBook } from './repertorio.js?v=32';
+import { initBoard } from './tablero.js?v=32';
+import { initTypes } from './errores.js?v=32';
+import { initSheet } from './planilla.js?v=32';
+import { sheet, form, menu, toast } from './ui.js?v=32';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=32';
+import { okko } from './graficos.js?v=32';
+import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=32';
+import { fideSync } from './fide.js?v=32';
+import { listInfo } from './jugadores.js?v=32';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -27,7 +28,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=31';
+import { isPhone } from './partidas.js?v=32';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: '' }; let cfg = JSON.parse(JSON.stringify(DEF));
 
@@ -200,7 +201,7 @@ async function start(L) {
   line = { L, ref, path, side, from, ok: 0, ko: 0, sans: [], ucis: [], fen: ref.ch.fen || START, t0: Date.now(), st }; critBtn();
   flip = side === 'b'; chess = new Chess(line.fen); const jump = Math.max(0, from - 5);
   for (let i = 1; i <= jump; i++) rec(chess.move(mv(path[i].u)), path[i]);
-  draw(jump ? path[jump].u : null); history(); const dg = isDev(L) && devGame(L), tags = [st === 'ko' ? 'fallada la última vez' : st === 'old' ? 'toca revisarla' : st === 'ok' ? 'repaso' : '', L.crit ? 'crítica' : '', dg ? `te saliste con ${X.games.devSan(dg)} contra ${X.games.player(dg, dg.color === 'w' ? 'b' : 'w')}${dg.played_at ? ', ' + new Date(dg.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' }) : ''}` : ''].filter(Boolean).join(', ');
+  draw(jump ? path[jump].u : null); history(); const dg = isDev(L) && devGame(L), tags = [st === 'ko' ? 'fallada la última vez' : st === 'old' ? 'toca revisarla' : st === 'ok' ? 'repaso' : '', L.crit ? 'crítica' : '', dg ? `te saliste con ${X.games.devSan(dg)} contra ${X.games.player(dg, dg.color === 'w' ? 'b' : 'w')}${dg.played_at ? ', ' + new Date(dg.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}` : ''].filter(Boolean).join(', ');
   $('ctx').textContent = `${chName(ref.ch)}${tags ? ` (${tags})` : ''}`; say1(side === 'w' ? 'Llevas blancas' : 'Llevas negras'); let cur = path[jump]; await wait(450);
   for (let i = jump + 1; i < path.length && me === run; i++) {
     const nx = path[i]; if (cur.t !== side || i - 1 < from) { await wait(cur.t !== side && i > from ? 400 : 190); if (me !== run) return; rec(play(nx.u), nx); history(); cur = nx; continue; }
@@ -282,7 +283,7 @@ async function endEval() {
 }
 /* Tus partidas que pasaron por esta línea; primero aquellas en las que te saliste */
 function gamesOn(all) {
-  const me = line, B = $('tgs'); if (me.ref.ch.fen) return; const L = X.games.onLine(pathTo(me.ref.end), me.side); if (!L.length) return B.replaceChildren(); const n = all ? 200 : 6, day = g => g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' }) : 'sin fecha';
+  const me = line, B = $('tgs'); if (me.ref.ch.fen) return; const L = X.games.onLine(pathTo(me.ref.end), me.side); if (!L.length) return B.replaceChildren(); const n = all ? 200 : 6, day = g => g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha';
   B.replaceChildren(el('h3', { textContent: L.length === 1 ? 'Una partida tuya pasó por aquí' : `${L.length.toLocaleString('es')} partidas tuyas pasaron por aquí` }), ...L.slice(0, n).map(({ g, d, deep }) => el('button', { className: 'tg1' + (d?.t === 'yo' ? ' yo' : ''), onclick: () => { me.hold = true; X.games.open(g.id, d ? d.ply + 1 : deep + 1); } }, el('b', { className: 'num', textContent: (g.result || '–').replace('1/2-1/2', '½-½') }), el('span', { textContent: X.games.player(g, g.color === 'w' ? 'b' : 'w') }), el('span', { className: 'soft', textContent: day(g) }), el('span', { className: 'tgx', textContent: !d ? 'Seguiste la línea' : d.t === 'yo' ? `Te saliste: ${X.games.devSan(g)} (tenías ${X.games.had(g)})` : `Se salió el rival: ${X.games.devSan(g)}` }))), L.length > n ? el('button', { className: 'fc', textContent: `Ver las ${L.length}`, onclick: () => gamesOn(true) }) : '');
 }
 function nav(d) {
@@ -336,7 +337,7 @@ function menuBar(key) {
   n.setAttribute('aria-label', S[0]); n.replaceChildren(...S[1].map(([k, t]) => { const b = el('button', { textContent: t, onclick: () => X.go(k) }); if (k === key) b.setAttribute('aria-current', 'page'); return b; })); const on = n.querySelector('[aria-current]'); if (on) n.scrollLeft = on.offsetLeft - n.offsetLeft + on.offsetWidth - n.clientWidth;
 }
 async function view(v, key) {
-  if (v !== 'ana' && X.ana.isOpen()) X.ana.leave();
+  if (v !== 'ana' && X.ana.isOpen()) X.ana.leave(); if (v !== 'tac' && v !== 'pla') X.exercises.halt();
   now = v; const G = { train: 'ap', rep: 'ap', stats: 'ap', tac: 'tac', pla: 'pla', par: 'par', ent: 'par', inf: 'inf' }[v]; if (G) group = G; if (v === 'cta') group = '';
   for (const s of VIEWS) $(s).hidden = s !== v; $('tabs').hidden = $('acc').hidden = v === 'login'; if (v !== 'tac' && v !== 'pla') X.exercises.stop();
   menuBar(key || (v === 'ana' ? (X.ana.state()?.kind === 'cap' ? 'rep' : X.ana.state()?.kind === 'game' ? 'par' : 'arbol') : v === 'inf' ? 'inf:' + X.reports.tab : v)); cur('#tabs button', b => b.dataset.m === group); cur('#acc', () => v === 'cta');
@@ -385,8 +386,10 @@ const fenOf = (ch, n) => { const us = []; for (let a = n; a.p; a = a.p) us.unshi
 /* ================= Cuenta y sincronización ================= */
 function account() {
   const u = L.account(); $('uno').value = cfg.nombre || ''; $('uap').value = cfg.apellido || ''; $('who').textContent = user.email; $('lis').textContent = u ? 'Conectado como ' + u + ' en este dispositivo.' : 'Conecta tu cuenta para cargar tus partidas online e importar estudios, también los privados. La app solo podrá leerlos.';
-  $('lic').textContent = u ? 'Desconectar' : 'Conectar con Lichess'; $('lic').className = u ? '' : 'main'; $('cimp').hidden = !u; X.sheet.account(); X.book.remind(); X.games.accounts();
+  $('lic').textContent = u ? 'Desconectar' : 'Conectar con Lichess'; $('lic').className = u ? '' : 'main'; $('cimp').hidden = !u; X.sheet.account(); X.book.remind(); X.games.accounts(); fideBox();
 }
+/* Estado de la lista FIDE y rivales por identificar */
+async function fideBox() { const B = $('fdb'), n = X.games.noIds(); let t; try { const i = await listInfo(), d = (Date.now() - new Date(i.at)) / 864e5; t = `Lista FIDE de ${new Date(Math.floor(i.ym / 100), i.ym % 100 - 1).toLocaleDateString('es', { month: 'long', year: 'numeric' })}, con ${i.n.toLocaleString('es')} jugadores.${d > 45 ? ' Hace más de un mes que no se renueva.' : ''}`; } catch { t = 'La lista FIDE no responde ahora.'; } B.replaceChildren(el('p', { className: 'soft', textContent: t }), n ? el('button', { textContent: `Rivales sin ID FIDE (${n})`, onclick: () => X.games.review().then(fideBox) }) : ''); }
 // Solo se guarda lo que se escribe a mano: el navegador rellena estos campos por su cuenta con el correo.
 for (const [i, k] of [['uno', 'nombre'], ['uap', 'apellido']]) {
   let typed = 0; const f = $(i);
@@ -413,7 +416,7 @@ async function enter(u, justLinked) {
     await load(); await build(); scopes(); $('ctx').textContent = '';
     if (cards.size) { if (!$('train').hidden) start(); else stale = false; } else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo en Repertorio, o conecta Lichess en Cuenta para importar tus estudios.'; } else { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo o impórtalo de Lichess en Repertorio.'; }
     if (justLinked) saveCfg('todo'); X.exercises.ready(); delete cfg.solocrit; critBtn(); X.book.sort(); fixCaps(); scopes();
-    Promise.all([X.games.load().then(() => { X.loading = false; if (!$('inf').hidden) X.reports.show(); }), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; heal(); }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => fideSync(X)).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).then(() => { if (!isPhone) X.games.longer(X.games.list().filter(g => g.kind === 'lenta' && g.status === 'analizada' && g.errors?.length)); }).catch(e => console.error(e));
+    Promise.all([X.games.load().then(() => { X.loading = false; if (!$('inf').hidden) X.reports.show(); }), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; heal(); }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => fideSync(X)).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).then(() => X.games.idents().catch(() => {})).then(() => { if (!isPhone) X.games.longer(X.games.list().filter(g => g.kind === 'lenta' && g.status === 'analizada' && g.errors?.length)); }).catch(e => console.error(e));
   } catch (e) { X.loading = false; $('iw').textContent = 'No he podido cargar tus datos. Comprueba la conexión y vuelve a abrir la app.'; say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
 /* Vuelta desde la página que lee planillas: las jugadas llegan en el enlace */

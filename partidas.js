@@ -1,12 +1,13 @@
 // Partidas: carga, análisis en el ordenador, lista, visor y cruce con el repertorio.
-import { Chess } from './chess.js?v=31';
-import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=31';
-import * as I from './importa.js?v=31';
-import { analyse, positions, summarize, longer } from './analiza.js?v=31';
-import { typeAll } from './errores.js?v=31';
-import { menu, form, confirmar, sheet, toast } from './ui.js?v=31';
-import { openingOf } from './aperturas.js?v=31';
-import { fideRead, fideSync } from './fide.js?v=31';
+import { Chess } from './chess.js?v=32';
+import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=32';
+import * as I from './importa.js?v=32';
+import { analyse, positions, summarize, longer } from './analiza.js?v=32';
+import { typeAll } from './errores.js?v=32';
+import { menu, form, confirmar, sheet, toast } from './ui.js?v=32';
+import { openingOf } from './aperturas.js?v=32';
+import { fideRead, fideSync } from './fide.js?v=32';
+import * as J from './jugadores.js?v=32';
 export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
 export function initGames(X) {
@@ -69,9 +70,12 @@ export function initGames(X) {
   const own = () => [cfg().nombre, cfg().apellido].filter(Boolean).join(' ').trim(), short = s => { const w = s.split(' '); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : s; };
   pg.player = (g, c) => { const w = norm(c === 'w' ? g.white : g.black); return (c === g.color && own() && (g.kind === 'online' || !w || /^yo$/i.test(w) || isMe(w) || !isMe(norm(c === 'w' ? g.black : g.white))) ? own() : w) || 'Rival'; };
   pg.names = g => pg.player(g, 'w') + ' - ' + pg.player(g, 'b');
+  /* ID FIDE de cada jugador; el tuyo, el de Cuenta. Sale al pasar por encima del nombre */
+  pg.fid = (g, c) => g.kind !== 'lenta' ? null : (c === 'w' ? g.white_fid : g.black_fid) || (c === g.color && +cfg().fide) || null;
+  { let on = null; document.addEventListener('mouseover', e => { const x = e.target.closest?.('.nm'); if (x === on) return; if (on) document.querySelector('.tip')?.remove(); on = x; if (x?.ariaDescription) tip(x, x.ariaDescription, 6e4); }); }
   function nameLine(g) {
-    const one = c => { const n = pg.player(g, c), e = c === 'w' ? g.white_elo : g.black_elo; return el('span', { className: c === g.color ? 'me' : 'ri' }, el('span', { className: 'nm', textContent: n }), e ? el('span', { className: 'el', textContent: ` (${e})` }) : ''); };
-    return el('span', { className: 'nl', title: pg.names(g) }, one('w'), el('span', { className: 'gu', textContent: ' - ' }), one('b'));
+    const one = c => { const n = pg.player(g, c), e = c === 'w' ? g.white_elo : g.black_elo; return el('span', { className: c === g.color ? 'me' : 'ri' }, el('span', { className: 'nm', textContent: n, ...(pg.fid(g, c) ? { ariaDescription: 'FIDE ID ' + pg.fid(g, c) } : {}) }), e ? el('span', { className: 'el', textContent: ` (${e})` }) : ''); };
+    return el('span', { className: 'nl' }, one('w'), el('span', { className: 'gu', textContent: ' - ' }), one('b'));
   }
   /* En una sola línea: si no cabe, inicial del nombre; si aún no cabe, se recorta el rival */
   function fit(root) { const L = [...root.querySelectorAll('.nl')], over = L.filter(l => [...l.querySelectorAll('.nm')].some(x => x.scrollWidth > x.clientWidth + 1) || l.scrollWidth > l.clientWidth + 1); for (const l of over) for (const n of l.querySelectorAll('.nm')) n.textContent = short(n.textContent); }
@@ -82,7 +86,7 @@ export function initGames(X) {
     const v = [g.summary.good ?? 0, ...g.summary.n], b = el('span', { className: 'chips' });
     v.forEach((n, i) => { const t = `${n} ${KIND[i][n === 1 ? 1 : 2]}`, c = el('span', { className: 'chip ' + KIND[i][0] + (n ? '' : ' z'), textContent: n, title: t, ariaLabel: t }); c.onclick = ev => { ev.stopPropagation(); tip(c, t); }; b.append(c); }); return b;
   }
-  let tipT; function tip(at, t) { document.querySelector('.tip')?.remove(); clearTimeout(tipT); const r = at.getBoundingClientRect(), e = el('div', { className: 'tip', textContent: t }); document.body.append(e); e.style.left = Math.max(6, Math.min(innerWidth - e.offsetWidth - 6, r.x + r.width / 2 - e.offsetWidth / 2)) + 'px'; e.style.top = r.y - e.offsetHeight - 6 + 'px'; tipT = setTimeout(() => e.remove(), 1800); }
+  let tipT; function tip(at, t, ms = 1800) { document.querySelector('.tip')?.remove(); clearTimeout(tipT); const r = at.getBoundingClientRect(), e = el('div', { className: 'tip', textContent: t }); document.body.append(e); e.style.left = Math.max(6, Math.min(innerWidth - e.offsetWidth - 6, r.x + r.width / 2 - e.offsetWidth / 2)) + 'px'; e.style.top = r.y - e.offsetHeight - 6 + 'px'; tipT = setTimeout(() => e.remove(), ms); }
   pg.accClass = a => a >= 90 ? 'ag' : a >= 80 ? 'ay' : 'ar';
   /* Cuadros: precisión con su color y total de errores en gris */
   /* Puntos: rojo por debajo del 50 %, verde por encima del 55 %, sin redondear */
@@ -93,6 +97,7 @@ export function initGames(X) {
   const icon = g => { const e = el('span', { className: 'ic ' + g.kind, title: ICON[g.kind][0], ariaLabel: ICON[g.kind][0] }); e.innerHTML = ICON[g.kind][1]; return e; };
   /* Partidas analizadas con el recuento antiguo: se recalculan una vez, sin motor */
   pg.upgrade = async () => {
+    await oldNotes().catch(e => console.error(e));
     const old = games.filter(g => g.status === 'analizada' && g.summary?.v !== 2); if (!old.length) return; let n = 0;
     for (let i = 0; i < old.length; i += 25) {
       const part = old.slice(i, i + 25), A = new Map((await D.getAnalyses(part.map(g => g.id))).map(r => [r.id, r.analysis])), send = [];
@@ -101,6 +106,10 @@ export function initGames(X) {
     }
     if (!$('par').hidden) $('gm').textContent = '';
   };
+  /* Comentario de Javier en la jugada p de la partida. Sin texto, lo lee; con texto, lo guarda */
+  pg.note = async (g, p, text) => { const mt = await D.getMt(g.id), t = buildTree({ fen: g.fen || '', mt: mt || g.moves }); let n = t; for (let i = 0; i <= p && n.ch[0]; i++) n = n.ch[0]; if (text === undefined) return n.c || ''; n.c = text.replace(/[{}]/g, '').trim(); await D.updateGame(g.id, { mt: toMt(t) }); g.noted = true; return n.c; };
+  /* Lo escrito antes en «Qué pensaste» pasa a ser el comentario de esa jugada */
+  const oldNotes = async () => { for (const g of games.filter(g => g.errors?.some(x => x.nt))) { for (const x of g.errors) if (x.nt) { const c = await pg.note(g, x.p); if (!c.includes(x.nt)) await pg.note(g, x.p, [c, x.nt].filter(Boolean).join('\n')); delete x.nt; } await D.updateGame(g.id, { errors: g.errors }); } };
   pg.refresh = () => { if (!$('par').hidden) rows(); };
 
   /* ---- carga ---- */
@@ -114,7 +123,7 @@ export function initGames(X) {
   pg.sync = async (quiet, o) => {
     if (busy) return; busy = true; quit = false; PROP = null; const c = cfg(), G = c.g ||= {}, at = G.acc ||= {}, stop = el('button', { className: 'fc', textContent: 'Parar', onclick: () => { quit = true; } }), msg = t => { if (!quiet || !games.length) $('gm').replaceChildren(t + ' ', o ? stop : ''); }, have = new Map(games.map(g => [g.id, g])); let added = 0, dup = 0, hold = []; const errs = [];
     if (G.cc && G.ccu) { at['cc:' + G.ccu] ||= G.cc; delete G.cc; } if (G.li && G.liu) { at['li:' + G.liu] ||= G.li; delete G.li; }
-    const pick = rows => rows.filter(r => { if (o?.sp && speed(r.tc) !== o.sp) return false; const h = have.get(r.id); if (!h) { if (same(r) || hold.some(x => x.id === r.id)) { dup++; return false; } return true; } dup++; return h.moves !== r.moves || (h.result !== r.result && r.result); });
+    const pick = rows => rows.filter(r => { if (o?.sp && speed(r.tc) !== o.sp) return false; const h = have.get(r.id); if (!h) { if (same(r) || hold.some(x => x.id === r.id)) { dup++; return false; } return true; } dup++; if (r.moves.startsWith(h.moves + ' ') && (h.result || null) === (r.result || null)) return false; return h.moves !== r.moves || (h.result !== r.result && r.result); });
     const save = async nw => { const send = nw.map(r => ({ ...r, status: have.get(r.id)?.moves === r.moves ? have.get(r.id).status : 'pendiente' })); for (let i = 0; i < send.length; i += 100) { if (send.length > 300) msg(`Guardando ${i} de ${send.length}…`); await D.saveGames(send.slice(i, i + 100)); } for (const r of send) { const h = have.get(r.id); if (h) Object.assign(h, r, { _d: undefined, _ds: undefined, _e: undefined }); else { games.push(r); have.set(r.id, r); added++; } } };
     const add = async rows => { const nw = pick(rows); if (!nw.length) return; if (o?.ask) { hold.push(...nw); return; } await save(nw); };
     const def = () => { const d = new Date(); d.setMonth(d.getMonth() - 3); return +d; };
@@ -137,8 +146,8 @@ export function initGames(X) {
       if (mode !== 'sustituir' && MT.get(r.id) && eq) { const t = buildTree({ fen: r.fen || '', mt: MT.get(r.id) }); if (r.mt) mergeTree(t, buildTree({ fen: r.fen || '', mt: r.mt })); mt = toMt(t); }
       if (mode === 'sustituir') send.push({ ...r, mt, color: o.color, status: eq ? o.status : 'pendiente' }); else if (eq) { const d = {}; if ((mt || null) !== (MT.get(r.id) || null)) d.mt = mt; for (const k of ['played_at', 'white_elo', 'black_elo', 'result', 'opening', 'round']) if (o[k] == null && r[k] != null) d[k] = r[k]; if (Object.keys(d).length) { await D.updateGame(o.id, d); Object.assign(o, d); o.noted = !!(mt || MT.get(r.id)); delete o.mt; } }
     }
-    for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id), x = { ...r, noted: !!r.mt }; delete x.mt; if (o) Object.assign(o, x, { _d: undefined, _ds: undefined }); else games.push(x); }
-    order(); if (!quiet && !$('par').hidden) pg.show(); return n;
+    for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id), x = { ...r, noted: !!r.mt, _new: 1 }; delete x.mt; if (o) Object.assign(o, x, { _d: undefined, _ds: undefined }); else games.push(x); }
+    order(); if (!quiet && !$('par').hidden) pg.show(); if (send.some(r => r.kind === 'lenta')) pg.idents().catch(() => {}); return n;
   };
   const order = () => { PROP = null; games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || '')); IX = null; };
   /* Partida metida a mano o desde una planilla */
@@ -162,7 +171,6 @@ export function initGames(X) {
       if (halt.stop) break; const tag = `${n + 1} de ${todo.length}: ${pg.names(g)}`; tell(one ? 'Analizando… 0 %' : 'Analizando ' + tag);
       try {
         const r = await analyse(g, () => halt.stop, f => { tell(one ? `Analizando… ${Math.round(f * 100)} %` : `Analizando ${tag} (${Math.round(f * 100)} %)` + (n ? `. Quedan unos ${Math.max(1, Math.round((Date.now() - t0) / n * (todo.length - n) / 60000))} min` : '')); }); if (!r) break;
-        const lost = (g.errors || []).filter(x => x.nt && !r.errors.some(y => y.p === x.p && y.u === x.u)); if (lost.length) { const t = buildTree({ fen: g.fen || '', mt: (await D.getMt(g.id)) || g.moves }); for (const x of lost) { let n = t; for (let i = 0; i <= x.p && n.ch[0]; i++) n = n.ch[0]; n.c = [n.c, x.nt].filter(Boolean).join('\n'); } await D.updateGame(g.id, { mt: toMt(t) }); g.noted = true; }
         { const cut = (await D.getAnalysis(g.id).catch(() => null))?.cut; if (cut) r.analysis.cut = cut; } await D.dropGameExercises(g.id); if (r.exercises.length) await D.saveExercises(r.exercises); await D.updateGame(g.id, { status: 'analizada', summary: r.summary, errors: r.errors, analysis: r.analysis, analysed_at: new Date().toISOString() });
         Object.assign(g, { status: 'analizada', summary: r.summary, errors: r.errors, cps: r.analysis.e.map(x => x[0]) }); X.newExercises(g.id, r.exercises); ex += r.exercises.length; n++; if (!$('par').hidden) rows();
       } catch (e) { console.error(e); if (++err > 2) { $('gm').textContent = 'El análisis ha fallado: ' + (e.message || 'error del motor') + '.'; break; } }
@@ -184,7 +192,7 @@ export function initGames(X) {
     return games.filter(g => (F.k === 'all' || (F.k === 'pend' ? g.status !== 'analizada' : g.kind === F.k)) && (!P || P.has(g)) && (!F.set || F.set.ids.has(g.id)) && (!F.ev || evName(g) === F.ev) && (!F.pl || rival(g) === F.pl) && (!F.col || g.color === F.col) && (!F.res || out(g) === F.res) && (!F.from || (g.played_at || '') >= F.from) && (!F.to || (g.played_at || '9').slice(0, 10) <= F.to) && (!F.s || (DEV[F.s] ? pg.deviation(g).t === F.s : F.s === 'err' ? g.summary?.n[2] > 0 : F.s === 'nota' ? g.noted : true)) && (!qs.length || (h => qs.every(q => h.includes(q)))(g._h ||= flat(`${g.white} ${g.black} ${evName(g)} ${g.event} ${g.opening || ''} ${pg.opName(g)}`))));
   }
   const mine = g => !g.result ? 2 : g.result === '1/2-1/2' || (g.result === '1-0') === (g.color === 'w') ? 1 : 0;
-  const date = g => g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' }) : 'sin fecha';
+  const date = g => g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha';
   function rows() {
     const f = filtered(), P = games.filter(g => g.status !== 'analizada'), pk = k => P.filter(g => g.kind === k).length, tile = (k, n, t, ic, sub) => el('button', { className: 'gt1 ' + k + (n ? '' : ' z'), onclick: () => { F.k = F.k === k ? 'all' : k; shown = 40; rows(); }, ariaLabel: `${n} ${t}` }, el('span', { className: 'gn0' }, ic || '', el('b', { textContent: n.toLocaleString('es', { useGrouping: 'always' }) })), el('span', { textContent: t }), sub ? el('span', { className: 'soft', textContent: sub }) : '');
     const T = [tile('lenta', games.filter(g => g.kind === 'lenta').length, 'Presenciales', icon({ kind: 'lenta' })), tile('online', games.filter(g => g.kind === 'online').length, 'Online', icon({ kind: 'online' })), tile('pend', P.length, 'Por analizar', '', P.length ? [pk('lenta') && `${pk('lenta')} presenciales`, pk('online') && `${pk('online')} online`].filter(Boolean).join(', ') : 'Todo al día')]; T.forEach((t, i) => t.setAttribute('aria-pressed', F.k === ['lenta', 'online', 'pend'][i]));
@@ -199,7 +207,7 @@ export function initGames(X) {
     }), f.length > shown ? el('button', { textContent: `Ver más (${f.length - shown})`, onclick: () => { shown += 60; rows(); } }) : '');
     fit($('gl')); if (!f.length && games.length) $('gl').replaceChildren(el('p', { textContent: 'Ninguna partida con estos filtros.' }));
   }
-  const SN = { err: 'Con muy malas', final: 'Teórico', rival: 'Novedad', yo: 'Olvido', nota: 'Con mis notas' }, day = d => new Date(d + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' });
+  const SN = { err: 'Con muy malas', final: 'Teórico', rival: 'Novedad', yo: 'Olvido', nota: 'Con mis notas' }, day = d => new Date(d + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
   function chipsRow(n) {
     const o = [], add = (t, k, v = '') => o.push(el('button', { className: 'fc', onclick: () => { F[k] = v; if (k === 'q') $('gq').value = ''; shown = 40; rows(); }, ariaLabel: 'Quitar filtro ' + t }, t, el('span', { textContent: ' ×' })));
     if (F.set) add(F.set.t, 'set', null); if (F.pos) add('Posición: ' + F.pos.t, 'pos', null); if (F.ev) add(F.ev, 'ev'); if (F.pl) add(F.pl, 'pl'); if (F.col) add(F.col === 'w' ? 'Con blancas' : 'Con negras', 'col'); if (F.res) add(RES[F.res], 'res'); if (F.from) add('Desde ' + day(F.from), 'from'); if (F.to) add('Hasta ' + day(F.to), 'to'); if (F.s) add(SN[F.s], 's');
@@ -247,13 +255,19 @@ export function initGames(X) {
   pg.isMe = isMe;
   pg.dataSheet = async (v, title, yes, more = [], buttons = true) => {
     const I = {}, uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y)), dl = (id, a) => el('datalist', { id }, ...a.map(value => el('option', { value }))), f = (k, t, i, x) => { I[k] = i; i.value = x ?? ''; return el('label', { className: 'fld' }, t, i); }, inp = (type = 'text', list, ph) => { const i = el('input', { type }); if (list) i.setAttribute('list', list); if (ph) i.placeholder = ph; if (type === 'number') { i.min = 0; i.max = 3500; } i.autocomplete = 'off'; return i; };
-    const res = el('div', { className: 'seg3' }, ...[['1-0', '1-0'], ['1/2-1/2', '½-½'], ['0-1', '0-1'], ['', 'Sin resultado']].map(([r, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { res.v = r; res.querySelectorAll('button').forEach(z => z.setAttribute('aria-pressed', z === b)); } }); b.setAttribute('aria-pressed', (v.result || '') === r); return b; })); res.v = v.result || ''; const err = el('p', { className: 'err' }), who = el('p', { className: 'soft', style: 'margin:0' });
-    const body = [el('div', { className: 'two' }, f('white', 'Blancas', inp('text', 'dlj', 'Escribe «yo» si eras tú'), v.white), f('white_elo', 'Elo', inp('number'), v.white_elo)), el('div', { className: 'two' }, f('black', 'Negras', inp('text', 'dlj', 'Escribe «yo» si eras tú'), v.black), f('black_elo', 'Elo', inp('number'), v.black_elo)), who, el('div', { className: 'fld' }, 'Resultado', res), el('div', { className: 'two' }, f('event', 'Torneo', inp('text', 'dlt'), v.event), f('round', 'Ronda', inp('text'), v.round)), f('d', 'Fecha', inp('date'), v.d), dl('dlj', uniq([own(), ...games.filter(x => x.kind === 'lenta').flatMap(x => [x.white, x.black])])), dl('dlt', uniq(games.map(evName))), err];
+    const res = el('div', { className: 'seg3' }, ...[['1-0', '1-0'], ['1/2-1/2', '½-½'], ['0-1', '0-1'], ['', 'Sin resultado']].map(([r, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { res.v = r; res.querySelectorAll('button').forEach(z => z.setAttribute('aria-pressed', z === b)); } }); b.setAttribute('aria-pressed', (v.result || '') === r); return b; })); res.v = v.result || ''; const FD = { white: v.white_fid ? { id: v.white_fid } : null, black: v.black_fid ? { id: v.black_fid } : null }, FM = { white: el('p', { className: 'fdl' }), black: el('p', { className: 'fdl' }) }, seen = { white: v.white || '', black: v.black || '' }; const err = el('p', { className: 'err' }), who = el('p', { className: 'soft', style: 'margin:0' });
+    const body = [el('div', { className: 'two' }, f('white', 'Blancas', inp('text', 'dlj', 'Escribe «yo» si eras tú'), v.white), f('white_elo', 'Elo', inp('number'), v.white_elo)), FM.white, el('div', { className: 'two' }, f('black', 'Negras', inp('text', 'dlj', 'Escribe «yo» si eras tú'), v.black), f('black_elo', 'Elo', inp('number'), v.black_elo)), FM.black, who, el('div', { className: 'fld' }, 'Resultado', res), el('div', { className: 'two' }, f('event', 'Torneo', inp('text', 'dlt'), v.event), f('round', 'Ronda', inp('text'), v.round)), f('d', 'Fecha', inp('date'), v.d), dl('dlj', uniq([own(), ...games.filter(x => x.kind === 'lenta').flatMap(x => [x.white, x.black])])), dl('dlt', uniq(games.map(evName))), err];
     const side = () => { const w = isMe(I.white.value), b = isMe(I.black.value); return w === b ? '' : w ? 'w' : 'b'; }, tell = () => { const c = side(); who.textContent = c ? `Llevas ${c === 'w' ? 'blancas' : 'negras'}.` : ''; };
     let at0 = side();
+    /* Busca al rival en la lista FIDE: uno claro, se pone; varios, se elige */
+    let run9 = {}; const paintF = c => { const p = FD[c], b = (t, f) => el('button', { type: 'button', className: 'fc', textContent: t, onclick: f }); FM[c].replaceChildren(...(p?.id ? [el('span', { className: 'soft', textContent: `FIDE ID ${p.id}${p.n ? ` · ${[p.t, p.fed, p.elo].filter(Boolean).join(' · ')}` : ''} ` }), isMe(I[c].value) ? '' : b('No es él', () => { FD[c] = { no: 1 }; paintF(c); })] : p?.L ? [el('span', { className: 'soft', textContent: (p.L.length === 1 ? 'Hay un jugador con ese nombre, pero no estoy seguro de que sea él. ' : `${p.L.length} jugadores con ese nombre. `) }), b('Elegir', () => pickF(c))] : p?.none ? [el('span', { className: 'soft', textContent: 'No está en la lista FIDE.' })] : [])); };
+    const setF = async (c, p) => { const t = I[c].value; FD[c] = p; I[c].value = J.pretty(p.n, t); seen[c] = I[c].value; if (!I[c + '_elo'].value) { const e = await J.eloOn(p.id, I.d.value, p.elo); if (e && !I[c + '_elo'].value && FD[c] === p) I[c + '_elo'].value = e; } paintF(c); tell(); };
+    const pickF = async c => { const p = await J.choose(I[c].value, FD[c].L); if (p) await setF(c, p); else if (p === 0) { FD[c] = { no: 1 }; paintF(c); } };
+    const lookF = c => run9[c] = (async () => { const t = I[c].value.trim(); if (t === seen[c] && (FD[c] || !t)) return; seen[c] = t; FD[c] = null; if (!t || isMe(t)) return paintF(c); const e = +I[c + '_elo'].value || null, old = I.d.value && Date.now() - new Date(I.d.value) > 4e10; let L; FM[c].textContent = 'Buscando en la lista FIDE…'; try { L = await J.search(t, e); } catch { FM[c].textContent = ''; return; } if (I[c].value.trim() !== t) return; const p = J.sure(L, e, old ? 300 : 120); if (p) return setF(c, p); FD[c] = L.length ? { L } : { none: 1 }; paintF(c); })();
+    for (const c of ['white', 'black']) { paintF(c); I[c].addEventListener('change', () => lookF(c)); if (!v.white_fid && !v.black_fid && buttons && v.look) setTimeout(() => lookF(c), 0); }
     for (const c of ['white', 'black']) { const fix = () => { if (/^\s*yo\s*$/i.test(I[c].value)) { if (own()) I[c].value = own(); const o = c === 'white' ? 'black' : 'white'; if (at0 === o[0]) { const t = I[o + '_elo'].value; I[o + '_elo'].value = I[c + '_elo'].value; I[c + '_elo'].value = t; } at0 = c[0]; if (!I[c + '_elo'].value) I[c + '_elo'].value = pg.lastElo() || ''; } tell(); }; I[c].addEventListener('change', fix); I[c].addEventListener('blur', fix); I[c].addEventListener('input', () => { if (/^yo$/i.test(I[c].value.trim())) fix(); else tell(); }); } tell();
     const read = () => ({ white: I.white.value.trim(), black: I.black.value.trim(), white_elo: +I.white_elo.value || null, black_elo: +I.black_elo.value || null, result: res.v || null, event: I.event.value.trim() || null, round: I.round.value.trim() || null, d: I.d.value }), was = JSON.stringify(read());
-    const ok = async () => { const r = read(); r.color = side(); if (!r.color) { const c = await menu('¿Con qué color jugaste?', [[`Blancas${r.white ? ` (${r.white})` : ''}`, 'w'], [`Negras${r.black ? ` (${r.black})` : ''}`, 'b']]); if (!c) { err.textContent = 'Falta saber con qué color jugaste. Escribe «yo» en tu lado.'; return undefined; } r.color = c; if (c === 'w' ? !r.white : !r.black) r[c === 'w' ? 'white' : 'black'] = own() || 'Yo'; } return r; };
+    const ok = async () => { await Promise.all(Object.values(run9)); for (const c of ['white', 'black']) if (FD[c]?.L) { await pickF(c); if (FD[c]?.L) { err.textContent = 'Elige quién es, o «Ninguno de estos».'; return undefined; } } const r = read(); for (const c of ['white', 'black']) r[c + '_fid'] = isMe(r[c]) ? +cfg().fide || null : FD[c]?.id || null; r.color = side(); if (!r.color) { const c = await menu('¿Con qué color jugaste?', [[`Blancas${r.white ? ` (${r.white})` : ''}`, 'w'], [`Negras${r.black ? ` (${r.black})` : ''}`, 'b']]); if (!c) { err.textContent = 'Falta saber con qué color jugaste. Escribe «yo» en tu lado.'; return undefined; } r.color = c; if (c === 'w' ? !r.white : !r.black) r[c === 'w' ? 'white' : 'black'] = own() || 'Yo'; } return r; };
     return sheet(title, [...body, ...more], buttons ? [['Cancelar', null], [yes, ok, 'main']] : [], 'wide', () => JSON.stringify(read()) !== was);
   };
   /* Cambia de lado: rehace precisión, errores y tipos para tu color */
@@ -262,18 +276,25 @@ export function initGames(X) {
   pg.edit = async (g, a) => {
     const ph = g.kind === 'lenta', bad = e => { console.error(e); toast('No se ha podido guardar.'); return null; };
     const more = [ph && ['Corregir jugadas', 'mov'], !ph && ['Cambiar mi color', 'col'], g.status === 'analizada' && ['Analizar de nuevo', 'run'], a?.cut && ['Recuperar lo cortado', 'rec'], g.url && ['Abrir el original', 'url'], ['Borrar partida', 'del', 'err']].filter(Boolean).map(([t, v, c]) => el('button', { type: 'button', className: 'mi ' + (c || ''), textContent: t, onclick: e => e.target.closest('dialog').end(v) }));
-    const v = ph ? await pg.dataSheet({ white: pg.player(g, 'w'), black: pg.player(g, 'b'), white_elo: g.white_elo, black_elo: g.black_elo, result: g.result, event: evName(g), round: g.round, d: (g.played_at || '').slice(0, 10) }, 'Datos de la partida', 'Guardar', more) : await sheet(pg.names(g), more);
+    const v = ph ? await pg.dataSheet({ white: pg.player(g, 'w'), black: pg.player(g, 'b'), white_elo: g.white_elo, black_elo: g.black_elo, result: g.result, event: evName(g), round: g.round, d: (g.played_at || '').slice(0, 10), white_fid: pg.fid(g, 'w'), black_fid: pg.fid(g, 'b'), look: true }, 'Datos de la partida', 'Guardar', more) : await sheet(pg.names(g), more);
     if (v === 'run' || v === 'rec') return v; if (v === 'url') window.open(g.url, '_blank', 'noopener'); if (v === 'mov') { X.sheet.edit(g); return null; }
     const flipped = async d => { if (d.color === g.color) return; Object.assign(d, await flipTo({ ...g, ...d }, d.color)); if (g.status === 'analizada') D.dropGameExercises(g.id).then(() => X.newExercises(g.id, [])).catch(() => {}); };
     if (v === 'col') try { const d = { color: g.color === 'w' ? 'b' : 'w' }; await flipped(d); await D.updateGame(g.id, d); pg.replaced(g, d); return 'open'; } catch (e) { return bad(e); }
     if (v && typeof v === 'object') try {
-      const d = { white: v.white || 'Rival', black: v.black || 'Rival', white_elo: v.white_elo, black_elo: v.black_elo, result: v.result, event: v.event || (evName(g) ? null : g.event), round: v.round, played_at: v.d ? ((g.played_at || '').slice(0, 10) === v.d ? g.played_at : v.d + 'T12:00:00Z') : null, color: v.color };
+      const d = { white: v.white || 'Rival', black: v.black || 'Rival', white_elo: v.white_elo, black_elo: v.black_elo, white_fid: v.white_fid, black_fid: v.black_fid, result: v.result, event: v.event || (evName(g) ? null : g.event), round: v.round, played_at: v.d ? ((g.played_at || '').slice(0, 10) === v.d ? g.played_at : v.d + 'T12:00:00Z') : null, color: v.color };
       if (d.color !== g.color) await flipped(d); const was = Object.fromEntries(Object.keys(d).map(k => [k, g[k] ?? null])); if (JSON.stringify(d) === JSON.stringify(was)) return null; await D.updateGame(g.id, d); pg.replaced(g, d); toast('Guardado'); if (d.color !== was.color) return 'open';
       return { undo: async () => { await D.updateGame(g.id, was); pg.replaced(g, was); toast('Deshecho'); } };
     } catch (e) { return bad(e); }
     if (v === 'del' && await confirmar('Borrar partida', `Se borra ${pg.names(g)} con su análisis, tus notas y sus ejercicios. No se puede deshacer.`, 'Borrar')) return D.deleteGame(g.id).then(() => { games = games.filter(x => x !== g); IX = null; X.newExercises(g.id, []); return 'gone'; }).catch(bad);
     return null;
   };
+  /* ---- rivales sin ID FIDE ---- */
+  const rv = g => g.color === 'w' ? 'black' : 'white', noId = () => { const M = new Map(), no = cfg().fidno || {}; for (const g of games) if (g.kind === 'lenta' && !g[rv(g) + '_fid']) { const k = J.flat(g[rv(g)]); if (!k.includes(' ') || no[k]) continue; M.has(k) ? M.get(k).push(g) : M.set(k, [g]); } return M; };
+  const putId = async (L, p) => { for (const g of L) { const c = rv(g), d = { [c + '_fid']: p.id, [c]: J.pretty(p.n, L.map(x => x[c])) }; if (g[c] !== d[c]) d.names0 = { ...(g.names0 || {}), [c]: g[c] }; if (!g[c + '_elo'] && g.played_at) { const e = await J.eloOn(p.id, g.played_at, p.elo); if (e) d[c + '_elo'] = e; } await D.updateGame(g.id, d); pg.replaced(g, d); } };
+  /* Partidas nuevas importadas y, cuando llega la lista de otro mes, las que siguen sin ID */
+  pg.idents = async () => { const i = await J.listInfo().catch(() => null); if (!i) return; const all = cfg().fidm !== i.ym; let n = 0; for (const [, L] of noId()) { const g = L[0], c = rv(g); if (!all && !L.some(x => x._new)) continue; const w = L.find(x => x[c + '_elo'] && x.played_at) || L[0], p = await J.match(w[c], w[c + '_elo'], w.played_at); if (p) { await putId(L, p); n++; } } if (all) { cfg().fidm = i.ym; X.saveCfg(); } if (n) { order(); pg.refresh(); } return n; };
+  pg.noIds = () => noId().size;
+  pg.review = async () => { const box = el('div', { className: 'eli' }), paint = () => { const M = [...noId()].sort((a, b) => (b[1][0].played_at || '').localeCompare(a[1][0].played_at || '')); box.replaceChildren(el('p', { className: 'soft', textContent: M.length ? `${M.length} rivales sin ID FIDE.` : 'Todos tus rivales tienen ID.' }), ...M.slice(0, 60).map(([k, L]) => { const g = L[0], c = rv(g); return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: norm(g[c]) }), el('br'), el('span', { className: 'soft', textContent: L.map(x => `${x.played_at ? new Date(x.played_at).getFullYear() : 'sin fecha'}${x[c + '_elo'] ? ` (${x[c + '_elo']})` : ''}`).join(', ') })), el('button', { textContent: 'Buscar', onclick: async e => { e.target.disabled = true; const S = await J.search(g[c], g[c + '_elo']).catch(() => null); e.target.disabled = false; if (!S) return toast('La lista FIDE no responde ahora.'); if (!S.length) { toast('No está en la lista FIDE.'); return; } const p = await J.choose(norm(g[c]), S, `Elo que tenía en tus partidas: ${L.map(x => x[c + '_elo']).filter(Boolean).join(', ') || 'sin dato'}.`); if (p) { await putId(L, p); order(); toast('Guardado'); } else if (p === 0) { (cfg().fidno ||= {})[k] = 1; X.saveCfg(); } if (p != null) paint(); } })); })); }; paint(); await sheet('Rivales sin ID FIDE', [box], [['Cerrar', null, 'main']], 'wide'); pg.refresh(); };
   /* Alarga las líneas de los errores de las partidas ya analizadas, de la más reciente a la más antigua */
   pg.longer = async (L, tell) => { let n = 0, k = 0; const ok = new Set(await D.longIds().catch(() => [])); L = L.filter(g => !ok.has(g.id)); for (const g of L) { while (halt) await X.wait(5000); const a = await D.getAnalysis(g.id).catch(() => null); k++; if (a && !a.lg && await longer(g, a, () => false)) { await D.updateGame(g.id, { analysis: a }); n++; } tell?.(k, L.length, n); } return n; };
   return pg;

@@ -1,19 +1,22 @@
 // Análisis de una partida: signos, etiquetas de los errores y ejercicios que salen de ellos.
-import { Chess } from './chess.js?v=31';
-import { START } from './core.js?v=31';
-import { evaluate } from './engine.js?v=31';
-import { typeAll } from './errores.js?v=31';
-import { calm } from './ficha.js?v=31';
+import { Chess } from './chess.js?v=32';
+import { START } from './core.js?v=32';
+import { evaluate } from './engine.js?v=32';
+import { typeAll } from './errores.js?v=32';
+import { calm } from './ficha.js?v=32';
 export const win = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 export const SIGN = { 4: '??', 2: '?', 6: '?!', 1: '!', 7: '□' };
 export const SIGNW = { 4: 'Error grave', 2: 'Error', 6: 'Jugada dudosa', 1: 'Buena', 7: 'Única' };
 
 export function positions(g) { const c = new Chess(g.fen || START), fens = [c.fen()], info = []; for (const u of g.moves.split(' ')) { const n = c.moves().length, m = c.move(mv(u)); info.push({ san: m.san, u, piece: m.piece, cap: !!m.captured, legal: n, t: m.color }); fens.push(c.fen()); } return { fens, info, end: c }; }
+/* Partida decidida: 3 peones o más para el mismo bando antes y después. Ahí no hay error */
+export const decided = (a, b) => (a >= 300 && b >= 300) || (a <= -300 && b <= -300);
 /* Signo de cada jugada, con los umbrales de Lichess (5, 10 y 15 puntos de probabilidad de ganar) */
 export function signs(e, info) {
   return info.map((m, i) => {
     const s = m.t === 'w' ? 1 : -1, a = win(e[i][0] * s), b = win(e[i + 1][0] * s), d = m.u === e[i][1] ? 0 : Math.max(0, a - b);
+    if (decided(e[i][0] * s, e[i + 1][0] * s)) return { d: 0, g: 0 };
     let g = d >= 15 ? 4 : d >= 10 ? 2 : d >= 5 ? 6 : 0;
     if (!g && m.u === e[i][1] && m.legal > 1 && e[i][2] != null) { const gap = a - win(e[i][2] * s), back = m.cap && i && info[i - 1].cap && info[i - 1].u.slice(2, 4) === m.u.slice(2, 4); if (!back) g = gap >= 15 ? 7 : gap >= 8 ? 1 : 0; }
     return { d, g };

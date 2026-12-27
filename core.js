@@ -1,5 +1,5 @@
 // Núcleo compartido: convierte PGN de Lichess a un formato compacto, monta el árbol y saca las preguntas.
-import { Chess } from './chess.js?v=31';
+import { Chess } from './chess.js?v=32';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BAD = new Set([2, 4, 6]); // ?, ??, ?!
@@ -190,7 +190,7 @@ export const seq = (sans, ply = 0) => sans.map((s, i) => { const p = ply + i, n 
 export function toMt(root) {
   const o = [], tail = n => { if (n.n) for (const x of n.n) o.push('$' + x); const L = (n.s || []).filter(x => x.length === 3), A = (n.s || []).filter(x => x.length === 5), t = (L.length ? `[%csl ${L.join(',')}]` : '') + (A.length ? `[%cal ${A.join(',')}]` : '') + (n.c || '').replace(/[{}]/g, '').trim(); if (t) o.push('{' + t + '}'); };
   tail(root);
-  const run = n => { while (n.ch.length) { const [a, ...r] = n.ch; o.push(a.u); tail(a); for (const x of r) { o.push('(', x.u); tail(x); run(x); o.push(')'); } n = a; } };
+  /* las jugadas «e» son líneas del módulo: no se guardan */ const run = n => { for (let K; (K = n.ch.filter(x => !x.e)).length;) { const [a, ...r] = K; o.push(a.u); tail(a); for (const x of r) { o.push('(', x.u); tail(x); run(x); o.push(')'); } n = a; } };
   run(root); return o.join(' ');
 }
 export const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });

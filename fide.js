@@ -1,5 +1,6 @@
 // Elo FIDE estándar: la lista oficial, con todos sus meses, tal como la publica Lichess. Se mira como mucho una vez al día hasta tener el mes.
-import { toast } from './ui.js?v=31';
+import { toast } from './ui.js?v=32';
+import { listInfo, search } from './jugadores.js?v=32';
 const ym = d => d.getFullYear() * 100 + d.getMonth() + 1;
 /* cfg.elo: [[202609, 2131], …], solo los meses en que cambia; null, sin Elo desde ese mes */
 export const eloAt = (E, y, m) => { let v = null; for (const [k, e] of E || []) if (k <= y * 100 + m) v = e; else break; return v; };
@@ -10,5 +11,5 @@ export async function fideRead(id) {
 }
 export async function fideSync(X, force) {
   const c = X.cfg(); if (!c.fide) return; const now = new Date(), t = now.getTime(); if (!force && (c.eloYm === ym(now) || t - (c.eloTry || 0) < 864e5)) return; c.eloTry = t;
-  try { const r = await fideRead(c.fide); c.elo = mergeElo(c.elo, [...r.std, ...(r.now ? [[ym(now), r.now]] : [])]); /* la lista del mes puede tardar unos días en llegar */ if (now.getDate() > 4) c.eloYm = ym(now); } catch (e) { if (force) toast(e.message); } X.saveCfg(); if (!X.$('inf').hidden) X.reports.show();
+  try { const r = await fideRead(c.fide); c.elo = mergeElo(c.elo, [...r.std, ...(r.now ? [[ym(now), r.now]] : [])]); /* el mes en curso, de la lista oficial de la FIDE */ try { const i = await listInfo(), p = c.fideN && (await search(c.fideN)).find(x => x.id === +c.fide); if (p?.elo) c.elo = mergeElo(c.elo, [[i.ym, p.elo]]); } catch {} /* la lista del mes puede tardar unos días en llegar */ if (now.getDate() > 4) c.eloYm = ym(now); } catch (e) { if (force) toast(e.message); } X.saveCfg(); if (!X.$('inf').hidden) X.reports.show();
 }

@@ -1,14 +1,15 @@
 // Errores y Táctica. Los errores salen de tus partidas; los problemas, de tus partidas, de internet o de Claude.
-import { Chess } from './chess.js?v=31';
-import { evaluate } from './engine.js?v=31';
-import { win } from './analiza.js?v=31';
-import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=31';
-import { sheet, form, menu, toast } from './ui.js?v=31';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=31';
-import { okko } from './graficos.js?v=31';
-import { loadBank } from './banco.js?v=31';
-import { positions } from './analiza.js?v=31';
-import { errData, errBlocks, delta } from './ficha.js?v=31';
+import { Live } from './engine.js?v=32';
+import { Chess } from './chess.js?v=32';
+import { evaluate } from './engine.js?v=32';
+import { win } from './analiza.js?v=32';
+import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=32';
+import { sheet, form, menu, toast } from './ui.js?v=32';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=32';
+import { okko } from './graficos.js?v=32';
+import { loadBank } from './banco.js?v=32';
+import { positions } from './analiza.js?v=32';
+import { errData, errBlocks, delta } from './ficha.js?v=32';
 /* Temas: los mismos nombres que los tipos de error de Táctica. Cada uno junta sus motivos de Lichess */
 const TH = {
   sin: ['Sin defensa', 'hangingPiece capturingDefender'], dob: ['Ataque doble', 'fork'], cla: ['Clavada', 'pin skewer xRayAttack'], des: ['Descubierta', 'discoveredAttack discoveredCheck doubleCheck'], atr: ['Atrapada', 'trappedPiece'], dev: ['Desviación', 'deflection attraction interference clearance'], int: ['Intermedia', 'intermezzo'], mat: ['Mate', 'mate mateIn1 mateIn2 mateIn3 mateIn4 mateIn5 backRankMate smotheredMate'],
@@ -82,15 +83,33 @@ export function initExercises(X) {
   let FA = null; const anOf = async g => { if (FA?.id !== g.id) FA = { id: g.id, a: await D.getAnalysis(g.id), P: positions(g) }; return FA; };
   async function card() {
     const { e, me, p } = cur, g = e.g, i = e.x.p, x = e.x, Y = X.types; if (!g || cur.card) return; cur.card = true; let A; try { A = await anOf(g); } catch {} if (me !== tok || !A?.a) return; const d = errData(g, A.a, A.P, i, false); d.g = x.g; if (e.data.txt) d.whyB = e.data.txt;
-    let at = null; const tap = (ln, k) => { const us = ln === 'ref' ? d.refUs : d.bestUs; if (k < 0) { at = null; board.set(d.fen, cur.side === 'b', e.data.last); board.shapes(['R' + d.u.slice(0, 4), 'G' + d.best[0].slice(0, 4)]); if (!cur.done) board.ask(tryMove); return mark(); } if (k >= us.length) return; at = [ln, k]; const c = new Chess(d.fen); for (const u of us.slice(0, k + 1)) c.move(mv(u)); board.set(c.fen(), cur.side === 'b', us[k]); board.shapes([]); board.ask(null); mark(); };
+    let at = null; const tap = (ln, k) => { const us = ln === 'ref' ? d.refUs : d.bestUs; if (k < 0) { at = null; board.set(d.fen, cur.side === 'b', e.data.last); board.shapes(['R' + d.u.slice(0, 4), 'G' + d.best[0].slice(0, 4)]); if (cur.lab) { cur.take([], 0); } else if (!cur.done) board.ask(tryMove); return mark(); } if (k >= us.length) return; at = [ln, k]; const c = new Chess(d.fen); for (const u of us.slice(0, k + 1)) c.move(mv(u)); board.set(c.fen(), cur.side === 'b', us[k]); board.shapes([]); if (cur.done && cur.take) cur.take(us.slice(0, k + 1), k + 1); else board.ask(null); mark(); };
     const mark = () => { $('pf').querySelectorAll('.pvm').forEach(b => b.classList.toggle('on', !!at && b.dataset.l === at[0] && +b.dataset.i === at[1])); $('pf').querySelectorAll('.fb').forEach((b, k) => b.classList.toggle('sel', !!at && (at[0] === 'best') === !!k)); const F2 = $('pf'), z = F2.querySelector('.fb.sel'); if (z && F2.scrollHeight > F2.clientHeight + 4) F2.scrollTop += z.getBoundingClientRect().top - F2.getBoundingClientRect().top - 4; };
-    cur.step = q => { if (q === 'up' || q === 'down') return tap(q === 'up' ? 'ref' : 'best', 0); const k = at ? at[1] : -1; if (!at && q < 0) return; tap(at?.[0] || 'ref', k + q); };
-    const SG = { 6: '?!', 2: '?', 4: '??' }, ta = el('textarea', { rows: 1, value: x.nt || '', placeholder: 'Tu comentario: qué pensaste, por qué no lo viste', ariaLabel: 'Tu comentario' }); ta.onkeydown = z => z.stopPropagation(); ta.onblur = () => { const v = ta.value.trim(); if ((x.nt || '') === v) return; if (v) x.nt = v; else delete x.nt; Y.store(g).then(() => toast('Comentario guardado')).catch(() => toast('No se ha podido guardar.')); };
+    cur.unmark = () => { at = null; mark(); }; cur.step = q => { if (q === 'up' || q === 'down') return tap(q === 'up' ? 'ref' : 'best', 0); const k = at ? at[1] : -1; if (!at && q < 0) return; tap(at?.[0] || 'ref', k + q); };
+    const SG = { 6: '?!', 2: '?', 4: '??' }, ta = el('textarea', { rows: 1, value: '', placeholder: 'Tu comentario', ariaLabel: 'Tu comentario' }); let was = ''; X.games.note(g, i).then(c => { if (!ta.value) ta.value = was = c; }).catch(() => {}); ta.onkeydown = z => z.stopPropagation(); ta.onblur = () => { const v = ta.value.trim(); if (v === was) return; X.games.note(g, i, v).then(() => { was = v; toast('Comentario guardado'); }).catch(() => toast('No se ha podido guardar.')); };
     const same = cur.bad?.slice(0, 4) === x.u.slice(0, 4), b = (t, q, l) => el('button', { textContent: t, ariaLabel: l, title: l, onclick: () => cur.step(q) }), txt = (l, v) => el('span', { className: 'soft' }, l + ' ', el('b', { textContent: v }));
-    $('pf').replaceChildren(...(same ? [el('p', { className: 'rpt', textContent: 'Has repetido el error.' })] : []), el('div', { className: 'fhd' }, el('b', { className: 'nmv ebx s' + x.g, textContent: seq([d.san], plyOf(g.fen) + i) + SG[x.g] }), txt('Tipo', Y.name(Y.of(x))), txt('Origen', Y.orig[Y.org(x)][0]), delta(d, X.games.val, g.color)), ...errBlocks(d, g, tap), el('div', { className: 'fnv' }, b('‹', -1, 'Jugada anterior de la línea'), b('›', 1, 'Jugada siguiente de la línea')), ta);
+    $('pf').replaceChildren(...(same ? [el('p', { className: 'rpt', textContent: 'Has repetido el error.' })] : []), el('div', { className: 'fhd' }, el('b', { className: 'nmv ebx s' + x.g, textContent: seq([d.san], plyOf(g.fen) + i) + SG[x.g] }), txt('Tipo', Y.name(Y.of(x))), txt('Origen', Y.orig[Y.org(x)][0]), delta(d, X.games.val, g.color)), ...errBlocks(d, g, tap), ta);
     $('pn').replaceChildren(); if (cur.done) tap('ref', -1); $(p + 'n').hidden = false;
   }
-  document.addEventListener('keydown', e => { if ($('pla').hidden || !cur?.step || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return; const q = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (q) { e.preventDefault(); cur.step(q); } });
+  document.addEventListener('keydown', e => { if ($(cur?.p === 't' ? 'tac' : 'pla').hidden || !cur?.step || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return; const q = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (q) { e.preventDefault(); cur.step(q); } });
+  /* Al terminar se analiza en el mismo tablero: flechas, piezas libres y módulo */
+  const live = new Live(); let engOn = false; const phone = matchMedia('(pointer:coarse)').matches;
+  function lab() {
+    const { e, p, side, me } = cur, B = $(p + 'lab'), L = {}; let ln = 'sol', at = 0; L.sol = e.data.sol; L.mia = [];
+    const fenAt = () => { const c = new Chess(e.fen); for (const u of L[ln].slice(0, at)) c.move({ ...mv(u), promotion: u[4] || 'q' }); return c; };
+    const row = (k, t) => L[k].length ? el('p', { className: 'nln' }, el('b', { textContent: t + ' ' }), ...sans(L[k]).map((x, i) => { const b = el('button', { className: 'pvm' + (ln === k && at === i + 1 ? ' on' : ''), textContent: x, onclick: () => go(k, i + 1) }); return [b, ' ']; }).flat()) : '';
+    const sans = us => { const c = new Chess(e.fen), P = plyOf(e.fen); return us.map((u, i) => { const m = c.move({ ...mv(u), promotion: u[4] || 'q' }), n = P + i; return (n % 2 ? (i ? '' : (n + 1 >> 1) + '... ') : (n >> 1) + 1 + '. ') + say(m.san); }); };
+    const go = (k, n, anim) => { ln = k; at = Math.max(0, Math.min(n, L[k].length)); const c = fenAt(), u = at ? L[ln][at - 1] : e.data.last || null; if (anim && at) board.play(u); else board.set(c.fen(), side === 'b', u); board.shapes([]); board.ask(c.isGameOver() ? null : free); if (cur.unmark) cur.unmark(); paint(); look(c); };
+    const free = (f, t) => { const c = fenAt(); let m; try { m = c.move({ from: f, to: t, promotion: 'q' }); } catch { return; } const u = f + t + (m.promotion || ''); if (L[ln][at] === u) return go(ln, at + 1, true); L.mia = [...L[ln].slice(0, at), u]; go('mia', at + 1, true); };
+    cur.take = (us, n) => { ln = 'mia'; L.mia = us; at = n; board.ask(free); look(fenAt()); paint(); };
+    const T = el('div', { className: 'labb' }), W = el('div', { className: 'labl' }), E = el('div', { className: 'labe' }), b = (t, l, f) => el('button', { textContent: t, title: l, ariaLabel: l, onclick: f }), mb = el('button', { title: 'Motor', ariaLabel: 'Motor', innerHTML: $('nmot').innerHTML, onclick: () => { engOn = !engOn; if (!engOn) live.stop(); look(fenAt()); paint(); } });
+    const err = e.kind === 'error', st = q => err && cur.step ? cur.step(q) : go(ln, at + q, q > 0);
+    T.append(b('«', 'Al principio', () => go(ln, 0)), b('‹', 'Atrás', () => st(-1)), b('›', 'Adelante', () => st(1)), b('»', 'Al final', () => err ? go(ln, 99) : go(ln, 99)), mb);
+    const paint = () => { mb.setAttribute('aria-pressed', engOn); E.hidden = !engOn; W.replaceChildren(err ? '' : row('sol', 'Solución'), row('mia', 'Tu línea')); };
+    const look = c => { if (!engOn) return; const fen = c.fen(); if (c.isGameOver()) { live.stop(); E.textContent = c.isCheckmate() ? 'Jaque mate.' : 'Tablas.'; return; } live.look(fen, (Q, d) => { if (me !== tok) return live.stop(); E.replaceChildren(...Q.slice(0, 3).map(x => { const k = new Chess(fen), o = []; try { for (const u of x.pv.slice(0, 8)) o.push(k.move({ ...mv(u), promotion: u[4] || 'q' }).san); } catch {} return el('button', { className: 'labx', onclick: () => free(x.pv[0].slice(0, 2), x.pv[0].slice(2, 4)) }, X.games.val(x.cp, side), ' ' + seq(o, plyOf(fen))); })); }, phone ? 18 : 22).catch(z => { E.textContent = z.message; }); };
+    cur.lab = { go, look, free }; B.replaceChildren(T, W, E); B.hidden = false; at = cur.other || err ? 0 : L.sol.length; if (!err) { cur.step = q => q === 'up' || q === 'down' ? go(q === 'up' ? 'sol' : L.mia.length ? 'mia' : 'sol', at) : go(ln, at + q, q > 0); go('sol', at); } else { board.ask(free); paint(); look(fenAt()); }
+  }
+  ex.halt = () => { live.stop(); };
   function origin() { const { e, p } = cur, g = e.game_id && games().find(g => g.id === e.game_id); $(p + 'x').replaceChildren(...(g ? [X.games.nameLine(g), el('div', { textContent: about(g, plyIn(e)) })] : [])); if (g) X.games.fit($(p + 'x')); }
   const q = (t, c = '') => { $(cur.p + 'q').textContent = t; $(cur.p + 'q').className = 'q ' + c; };
   const btn = (p, sol, next) => { $(p + 'sol').hidden = !sol; $(p + 'more').hidden = !next; };
@@ -98,7 +117,7 @@ export function initExercises(X) {
   let bk = null; const bankIn = () => bk ||= loadBank().then(L => { bank = L; TC = null; }).catch(() => { bk = null; });
   ex.show = async (kind, id) => {
     if (id) ON[kind] = true;
-    const p = P(kind), me = ++tok; board.mount(p + 'b'); board.ask(null); if (kind === 'error') { $('po').hidden = true; typeSel(); } else tacSel(); totals(kind); $(p + 'n').replaceChildren(); $(p + 'x').replaceChildren(); if (p === 'p') $('pf').replaceChildren(); btn(p, 0, 0); $(p + 'q').className = 'q'; $(p + 'q').textContent = ''; $(p + 'flag').hidden = $(p + 'game').hidden = false;
+    const p = P(kind), me = ++tok; board.mount(p + 'b'); board.ask(null); if (kind === 'error') { $('po').hidden = true; typeSel(); } else tacSel(); totals(kind); $(p + 'n').replaceChildren(); $(p + 'x').replaceChildren(); if (p === 'p') $('pf').replaceChildren(); btn(p, 0, 0); live.stop(); $(p + 'lab').hidden = true; $(p + 'q').className = 'q'; $(p + 'q').textContent = ''; $(p + 'flag').hidden = $(p + 'game').hidden = false;
     const empty = (t, d) => { cur = null; board.set(new Chess().fen(), false, null); $(p + 'q').textContent = t; $(p + 'x').textContent = d; };
     if (kind === 'tactica' && !bank.length) { $('tq').textContent = 'Cargando problemas…'; await bankIn(); if (me !== tok) return; tacSel(); totals(kind); $('tq').textContent = ''; }
     if (!ON[kind]) return empty('Elige qué entrenar', kind === 'error' ? 'Un tipo de error, un grupo o todos, en el desplegable de arriba.' : 'Un tema o todos, en el desplegable de arriba.');
@@ -128,11 +147,11 @@ export function initExercises(X) {
     $('po').replaceChildren(...o.map(x => { const b = el('button', { textContent: x.t }); b.onclick = () => { if (!x.ok) { cur.ok = false; cur.bad ||= x.t; b.className = 'no'; b.disabled = true; $('pn').replaceChildren(el('p', {}, el('b', { className: 'err', textContent: 'No. ' }), x.why)); return; } $('po').querySelectorAll('button').forEach(z => z.disabled = true); b.className = 'yes'; $('po').hidden = true; $('pn').replaceChildren(el('p', {}, el('b', { className: 'good', textContent: x.t + '. ' }), x.why)); cur.e.data.ok?.length ? askMove() : askMove(); }; return b; }));
   }
   function end() {
-    const { e, ok, p } = cur, sans = lineOf(e.fen, e.data.sol), x = e.x || (e.game_id && games().find(g => g.id === e.game_id)?.errors?.find(z => z.p === plyIn(e) && !/r$/.test(e.id))); cur.done = true; q(ok ? 'OK' : 'KO', ok ? 'ok' : 'ko'); const n = [el('p', { textContent: cur.other ? `${cur.other} también vale. El motor prefiere ${sans}.` : `Solución: ${sans}` })];
+    const { e, ok, p } = cur, sans = lineOf(e.fen, e.data.sol), x = e.x || (e.game_id && games().find(g => g.id === e.game_id)?.errors?.find(z => z.p === plyIn(e) && !/r$/.test(e.id))); cur.done = true; q(ok ? 'OK' : 'KO', ok ? 'ok' : 'ko'); const n = [el('p', { textContent: cur.other ? `${cur.other} también vale. El motor prefiere otra.` : '' })];
     if (e.kind === 'error') { q(ok ? 'OK' : cur.bad ? `KO: ${lineOf(e.fen, [cur.bad])} no vale` : 'KO', ok ? 'ok' : 'ko'); n.length = 0; if (cur.other) n.push(el('p', { textContent: `${cur.other} también vale.` })); if (!ok) n.push(el('p', { className: 'soft', textContent: 'Queda pendiente: volverá a salir dentro de unos errores.' })); } else if (e.data.bad) n.push(el('p', { textContent: `En la partida jugaste ${lineOf(e.fen, [e.data.bad])}${x ? ` (${evalText(x.a)} a ${evalText(x.c)})` : ''}.` })); if (e.kind !== 'error' && e.data.txt) n.push(el('p', { className: 'coach', textContent: e.data.txt }));
-    if (x && e.kind !== 'error') { n.push(el('p', { className: 'soft', textContent: `Tipo: ${X.types.name(X.types.of(x))}. Origen: ${X.types.orig[X.types.org(x)][0].toLowerCase()}.` })); if (x.nt) n.push(el('p', { className: 'mine' }, el('b', { textContent: 'Qué pensaste: ' }), x.nt)); if (!e.data.txt) D.getAnalysis(e.game_id).then(a => { const t = a?.notes?.[x.p]; if (t && cur?.e.id === e.id) $(p + 'n').append(el('p', { className: 'coach', textContent: t })); }).catch(() => {}); }
+    if (x && e.kind !== 'error') { n.push(el('p', { className: 'soft', textContent: `Tipo: ${X.types.name(X.types.of(x))}. Origen: ${X.types.orig[X.types.org(x)][0].toLowerCase()}.` })); if (!e.data.txt) D.getAnalysis(e.game_id).then(a => { const t = a?.notes?.[x.p]; if (t && cur?.e.id === e.id) $(p + 'n').append(el('p', { className: 'coach', textContent: t })); }).catch(() => {}); }
     const th = e.kind === 'tactica' ? themesOf(e).map(k => THEMES[k]) : []; if (th.length) n.push(el('p', { className: 'soft', textContent: 'Tema: ' + th.join(', ') + (e.data.r ? `. Dificultad ${e.data.r}.` : '.') + (e.data.ref ? ` De la partida ${e.data.ref}.` : '') })); if (!ok && e.kind !== 'error') n.push(el('p', { className: 'soft', textContent: 'Volverá a salir dentro de unos ejercicios.' })); $(p + 'n').replaceChildren(...n); if (e.kind === 'error') { const keep = n; card().then(() => { if (cur?.e === e) $('pn').replaceChildren(...keep); }); }
-    const id = 'x:' + e.id; X.stats[id] = grade(X.stats[id], ok, Date.now(), cur.bad.slice(0, 5)); X.dirty(id); X.flush(); PK[e.kind].done(e.id, ok); X.attempt({ exercise: e.id, kind: e.kind, score: ok ? 1 : 0, ms: Math.min(36e5, Date.now() - cur.t0), answer: { error: cur.bad || null } }); btn(p, 0, 1); totals(e.kind); e.kind === 'error' ? typeSel() : tacSel();
+    const id = 'x:' + e.id; X.stats[id] = grade(X.stats[id], ok, Date.now(), cur.bad.slice(0, 5)); X.dirty(id); X.flush(); PK[e.kind].done(e.id, ok); X.attempt({ exercise: e.id, kind: e.kind, score: ok ? 1 : 0, ms: Math.min(36e5, Date.now() - cur.t0), answer: { error: cur.bad || null } }); btn(p, 0, 1); lab(); totals(e.kind); e.kind === 'error' ? typeSel() : tacSel();
   }
   const lineOf = (fen, us) => { const c = new Chess(fen), o = []; try { for (const u of us) o.push(c.move({ ...mv(u), promotion: u[4] || 'q' }).san); } catch {} return seq(o, plyOf(fen)); };
   /* Quitar un ejercicio de la memoria */
@@ -155,7 +174,7 @@ export function initExercises(X) {
   /* ---- botones ---- */
   for (const [p, k] of [['t', 'tactica'], ['p', 'error']]) {
     $(p + 'next').onclick = () => ex.show(k); $(p + 'sol').onclick = reveal; $(p + 'flag').onclick = drop;
-    $(p + 'an').onclick = () => { const { e, side } = cur; X.ana.free({ fen: e.fen, side, moves: e.data.sol.slice(0, 8), title: 'Ejercicio' }); }; $(p + 'game').onclick = () => X.games.open(cur.e.game_id, plyIn(cur.e), 'errores');
+    $(p + 'game').onclick = () => X.games.open(cur.e.game_id, plyIn(cur.e), 'errores');
     $(p + 'cfg').onclick = async () => { const r = await form('Ajustes del entrenamiento', [{ k: 'mrev', t: 'Volver a pedir lo que hiciste bien', opts: [[1, 'Al mes'], [2, 'A los 2 meses'], [3, 'A los 3 meses'], [6, 'A los 6 meses'], [12, 'Al año'], [600, 'Nunca']], v: months() }, ...(k === 'error' ? [{ k: 'ekind', t: 'Errores de', opts: [['lenta', 'Partidas presenciales'], ['online', 'Partidas online'], ['all', 'Todas las partidas']], v: eKind() }] : [{ k: 'tniv', t: 'Dificultad de los problemas', opts: Object.entries(LEV).map(([k, v]) => [k, v[0]]), v: c0().tniv ?? 'm' }])], 'Guardar', 'Vale para Aperturas, Errores y Táctica. Lo que más fallas vuelve en un tercio de ese tiempo.'); if (!r) return; c0().mrev = +r.mrev; if (r.ekind) c0().ekind = r.ekind; if (r.tniv != null) c0().tniv = r.tniv; X.saveCfg(); EC = null; ex.show(k); };
   }
   $('pty').onchange = e => { if (e.target.value === '-') return; ON.error = true; c0().etip = e.target.value; X.saveCfg(); PK.error.reset(); ex.show('error'); }; $('por').onchange = e => { c0().eorg = e.target.value; X.saveCfg(); PK.error.reset(); ex.show('error'); }; $('ts').onchange = e => { c0().tsrc = e.target.value; X.saveCfg(); PK.tactica.reset(); ex.show('tactica'); }; $('tth').onchange = e => { if (e.target.value === '-') return; ON.tactica = true; c0().tema = e.target.value; X.saveCfg(); PK.tactica.reset(); ex.show('tactica'); }; $('tload').onclick = load;

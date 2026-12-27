@@ -1,5 +1,5 @@
 // Lectura y escritura en Supabase. La app trabaja con [nivel, vence, aciertos, fallos, última vez, última errónea].
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=31';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=32';
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
 const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
 async function all(table, cols, key) { const out = []; for (let i = 0; ; i += 1000) { const r = await must(sb.from(table).select(cols).order(key).range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; } }
@@ -35,7 +35,7 @@ export const notedIds = async () => new Set((await must(sb.from('games').select(
 export const deleteGame = async id => { await must(sb.from('exercises').delete().eq('game_id', id)); await must(sb.from('games').delete().eq('id', id)); };
 export const planilla = body => sb.functions.invoke('planilla', { body });
 export const saveEvals = m => up('evals', [...m].map(([pos, e]) => ({ pos, cp: e.cp, depth: e.d, best: e.best || null })));
-const GCOL = 'id,source,kind,played_at,white,black,white_elo,black_elo,color,result,tc,event,round,opening,url,fen,moves,clocks,status,summary,errors,cps';
+const GCOL = 'id,source,kind,played_at,white,black,white_elo,black_elo,white_fid,black_fid,names0,color,result,tc,event,round,opening,url,fen,moves,clocks,status,summary,errors,cps';
 export const loadGames = () => all('games', GCOL, 'id');
 export const loadExercises = async () => (await all('exercises', 'id,kind,fen,data,source,game_id,priority,flagged,created_at', 'id')).filter(x => !x.flagged);
 export const loadReports = () => must(sb.from('reports').select('*').order('created_at', { ascending: false }).limit(20));
