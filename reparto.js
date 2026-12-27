@@ -1,7 +1,7 @@
 // Regla del repertorio: cada línea vive en la subapertura de su posición. Aquí se reparten los capítulos que mezclan varias.
-import { buildTree, toMt, mergeTree, answers, isCrit, walk, pathTo, seq, newId, mv } from './core.js?v=30';
-import { named, NONE } from './aperturas.js?v=30';
-import { Chess } from './chess.js?v=30';
+import { buildTree, toMt, mergeTree, answers, isCrit, walk, pathTo, seq, newId, mv } from './core.js?v=31';
+import { named, NONE } from './aperturas.js?v=31';
+import { Chess } from './chess.js?v=31';
 const CR = [250, 251], SMALL = 5;
 /* Líneas que se entrenan: tu jugada principal y todas las del rival. Con blancas, todas las primeras jugadas */
 export function trainEnds(root, side, fen) {

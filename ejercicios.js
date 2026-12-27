@@ -1,14 +1,14 @@
 // Errores y Táctica. Los errores salen de tus partidas; los problemas, de tus partidas, de internet o de Claude.
-import { Chess } from './chess.js?v=30';
-import { evaluate } from './engine.js?v=30';
-import { win } from './analiza.js?v=30';
-import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=30';
-import { sheet, form, menu, toast } from './ui.js?v=30';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=30';
-import { okko } from './graficos.js?v=30';
-import { loadBank } from './banco.js?v=30';
-import { positions } from './analiza.js?v=30';
-import { errData, errBlocks, delta } from './ficha.js?v=30';
+import { Chess } from './chess.js?v=31';
+import { evaluate } from './engine.js?v=31';
+import { win } from './analiza.js?v=31';
+import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=31';
+import { sheet, form, menu, toast } from './ui.js?v=31';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=31';
+import { okko } from './graficos.js?v=31';
+import { loadBank } from './banco.js?v=31';
+import { positions } from './analiza.js?v=31';
+import { errData, errBlocks, delta } from './ficha.js?v=31';
 /* Temas: los mismos nombres que los tipos de error de Táctica. Cada uno junta sus motivos de Lichess */
 const TH = {
   sin: ['Sin defensa', 'hangingPiece capturingDefender'], dob: ['Ataque doble', 'fork'], cla: ['Clavada', 'pin skewer xRayAttack'], des: ['Descubierta', 'discoveredAttack discoveredCheck doubleCheck'], atr: ['Atrapada', 'trappedPiece'], dev: ['Desviación', 'deflection attraction interference clearance'], int: ['Intermedia', 'intermezzo'], mat: ['Mate', 'mate mateIn1 mateIn2 mateIn3 mateIn4 mateIn5 backRankMate smotheredMate'],
