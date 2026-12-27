@@ -1,13 +1,14 @@
 // Repertorio: aperturas, capítulos y líneas. Todo se guarda en la app; Lichess solo para importar a mano.
-import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=23';
-import { Chess } from './chess.js?v=23';
-import * as I from './importa.js?v=23';
-import { evaluate } from './engine.js?v=23';
-import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=23';
+import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=24';
+import { Chess } from './chess.js?v=24';
+import * as I from './importa.js?v=24';
+import { evaluate } from './engine.js?v=24';
+import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=24';
+import { fams, varsOf, node, NONE, openingOf } from './aperturas.js?v=24';
 const DEPTH = 18, HOLE_PLY = 24, YEAR = /^\s*(19|20)\d\d\s*$/;
 
 export function initBook(X) {
-  const { $, D, L } = X, bk = {}; let halt = null; const openS = new Set(), openC = new Set();
+  const { $, D, L } = X, bk = {}; let halt = null; const openS = new Set(), openC = new Set(); 
   const T = s => X.title(s), cfg = () => X.cfg(), pl = (n, a, b) => `${n.toLocaleString('es', { useGrouping: 'always' })} ${n === 1 ? a : b}`;
   const val = (cp, side) => { const e = el('span', { className: 'val', textContent: evalText(cp), title: evalWord(cp) }), x = cp == null ? 0 : side === 'w' ? cp : -cp; if (x >= 30) e.classList.add('g'); if (x <= -60) e.classList.add('b'); return e; };
   const cache = new WeakMap(); const info = ch => { const root = X.treeOf(ch), side = X.sideOf(ch), k = side + ch.mt.length + (ch.crit ? 1 : 0); let c = cache.get(root); if (!c || c.k !== k) { const ends = lineEnds(root, side); c = { k, ends, cr: ends.filter(n => isCrit(ch, n)).length }; cache.set(root, c); } return { root, side, ...c }; };
@@ -24,21 +25,38 @@ export function initBook(X) {
   });
   const saved = async (s, ch) => { try { await bk.save(s, ch); return true; } catch (e) { console.error(e); toast('No se ha podido guardar. Comprueba la conexión.'); return false; } };
 
-  /* ---- vista ---- */
+  /* ---- vista: color, apertura, subapertura y capítulos ---- */
+  const all = () => X.studies().flatMap(s => s.chapters.map(ch => ({ s, ch, side: X.sideOf(ch), op: X.opOf(ch) }))), rank = x => cfg().co?.[x.ch.id] ?? 1e6;
+  /* Agrupa capítulos: [{fid, f, side, items, vars: [{n, items}]}] */
+  bk.groups = (L = all()) => { const M = new Map(); for (const x of L) { const k = x.side + x.op.fid; let g = M.get(k); if (!g) M.set(k, g = { k, fid: x.op.fid, f: x.op.f, side: x.side, items: [], V: new Map() }); g.items.push(x); let v = g.V.get(x.op.id); if (!v) g.V.set(x.op.id, v = { n: x.op, items: [] }); v.items.push(x); } const G = [...M.values()].sort((a, b) => (a.side < b.side) - (a.side > b.side) || a.f.localeCompare(b.f, 'es')); for (const g of G) { g.vars = [...g.V.values()].sort((a, b) => (b.n.v === 'General') - (a.n.v === 'General') || a.n.v.localeCompare(b.n.v, 'es')); for (const v of g.vars) v.items.sort((a, b) => rank(a) - rank(b)); } return G; };
   bk.show = () => {
-    const S = X.studies(), box = $('studies'); $('rq').hidden = !S.length;
-    if (!S.length) { box.replaceChildren(el('p', { textContent: 'Todavía no hay aperturas. Crea una o impórtala de Lichess.' })); return; }
-    box.replaceChildren(...S.map(s => study(s))); bk.remind();
+    const box = $('studies'), L = all(); $('rq').hidden = !L.length; bk.remind(); if (!L.length) { box.replaceChildren(el('p', { textContent: 'Todavía no hay capítulos. Crea uno o impórtalos de Lichess.' })); return; }
+    const G = bk.groups(), q = L.filter(x => mixed(x.ch).length > 1 && !cfg().capok?.[x.ch.id]), o = []; if (q.length) o.push(el('div', { className: 'coach', style: 'margin:10px 0' }, el('p', { textContent: `${pl(q.length, 'capítulo toca', 'capítulos tocan')} más de una subapertura. Están donde caen más líneas suyas.` }), el('button', { textContent: 'Revisar', onclick: () => review(q) })));
+    for (const [c, t] of [['w', 'Con blancas'], ['b', 'Con negras']]) { const g = G.filter(x => x.side === c); if (g.length) o.push(el('h2', { textContent: t }), ...g.map(x => fam(x))); } box.replaceChildren(...o);
   };
-  function study(s, only) {
-    const d = el('details', { className: 'ap', open: openS.has(s.id) }); let nl = 0, nc = 0; for (const c of s.chapters) { const i = info(c); nl += i.ends.length; nc += i.cr; }
-    d.append(el('summary', {}, el('span', {}, el('b', { textContent: T(s) }), el('span', { className: 'soft sb', textContent: `${pl(s.chapters.length, 'capítulo', 'capítulos')} · ${pl(nl, 'línea', 'líneas')}` }, )), nc ? el('span', { className: 'cr', textContent: '★ ' + nc, title: `${nc} críticas` }) : '', el('button', { className: 'mb', textContent: '⋯', ariaLabel: 'Opciones de ' + T(s), onclick: e => { e.preventDefault(); studyMenu(s); } })));
-    const fill = () => { if (d.dataset.f) return; d.dataset.f = 1; d.append(el('div', { className: 'chs' }, el('div', { className: 'act' }, el('button', { textContent: 'Entrenar', onclick: () => X.trainScope('s:' + s.id) }), el('button', { textContent: '+ Capítulo', onclick: () => newChapter(s) })), ...(only || s.chapters).map(c => chapter(s, c)))); };
-    if (d.open) fill(); d.addEventListener('toggle', () => { if (d.open) { openS.add(s.id); fill(); } else openS.delete(s.id); }); return d;
+  const mixed = ch => X.opAll(ch).map(x => x[0]);
+  const stat = L => { let nl = 0, nc = 0; for (const { ch } of L) { const i = info(ch); nl += i.ends.length; nc += i.cr; } return [nl, nc]; };
+  const fold = (cls, id, name, sub, nc, onMenu, fill0, force) => {
+    const d = el('details', { className: cls, open: force || openS.has(id) }), fill = () => { if (d.dataset.f) return; d.dataset.f = 1; d.append(el('div', { className: 'chs' }, ...fill0())); };
+    d.append(el('summary', {}, el('span', {}, el('b', { textContent: name }), el('span', { className: 'soft sb', textContent: sub })), nc ? el('span', { className: 'cr', textContent: '★ ' + nc, title: `${nc} críticas` }) : '', el('button', { className: 'mb', textContent: '⋯', ariaLabel: 'Opciones de ' + name, onclick: e => { e.preventDefault(); onMenu(); } })));
+    if (d.open) fill(); d.addEventListener('toggle', () => { if (d.open) { openS.add(id); fill(); } else openS.delete(id); }); return d;
+  };
+  function fam(g, force) { const [nl, nc] = stat(g.items); return fold('ap', 'f' + g.k, g.f, `${pl(g.vars.length, 'subapertura', 'subaperturas')} · ${pl(g.items.length, 'capítulo', 'capítulos')} · ${pl(nl, 'línea', 'líneas')}`, nc, () => groupMenu(g.f, g.items, 'f:' + g.k, g), () => g.vars.map(v => variant(g, v, force)), force); }
+  function variant(g, v, force) { const [nl, nc] = stat(v.items), nm = v.n.v; return fold('av', 'v' + g.side + v.n.id, nm, `${pl(v.items.length, 'capítulo', 'capítulos')} · ${pl(nl, 'línea', 'líneas')}`, nc, () => groupMenu(`${g.f}: ${nm}`, v.items, 'v:' + g.side + v.n.id, g, v), () => [el('div', { className: 'act' }, el('button', { textContent: 'Entrenar', onclick: () => X.trainScope('v:' + g.side + v.n.id) }), el('button', { textContent: '+ Capítulo', onclick: () => newChapter(g.side, v.n) })), ...v.items.map(x => chapter(x.s, x.ch, v))], force); }
+  /* Ir desde Informes a una apertura del repertorio */
+  bk.goTo = async (side, fid, id) => { openS.add('f' + side + fid); if (id) openS.add('v' + side + id); await X.view('rep'); const n = [...document.querySelectorAll('#studies details.ap')].find(d => d.open); n?.scrollIntoView({ block: 'start' }); };
+  bk.has = (side, fid, id) => all().some(x => x.side === side && x.op.fid === fid && (!id || x.op.id === id));
+  /* Elegir apertura y subapertura del árbol */
+  async function pickOp(title, cur, yes = 'Guardar', extra = [], intro) {
+    const F = fams(), vs = el('select', {}), fs = el('select', { onchange: () => fillV() }, ...F.map(([v, t]) => el('option', { value: v, textContent: t }))); fs.value = cur && cur !== NONE ? cur.fid : F[0][0];
+    const fillV = () => { vs.replaceChildren(...varsOf(fs.value).map(n => el('option', { value: n.id, textContent: n.v }))); if (cur?.fid === fs.value) vs.value = cur.id; }; fillV();
+    const v = await sheet(title, [intro ? el('p', { className: 'soft', textContent: intro }) : '', ...extra, el('label', { className: 'fld' }, 'Apertura', fs), el('label', { className: 'fld' }, 'Subapertura', vs)], [['Cancelar', null], [yes, () => vs.value, 'main']]); return v ? node(v) : null;
   }
-  function chapter(s, ch) {
+  const place = (ch, n) => { (cfg().caps ||= {})[ch.id] = n.id; (cfg().capok ||= {})[ch.id] = 1; X.saveCfg(); X.opChanged(); };
+  async function review(L) { const box = el('div', { className: 'eli' }), paint = () => { const R = L.filter(x => !cfg().capok?.[x.ch.id]); box.replaceChildren(...(R.length ? R.map(x => { const op = X.opOf(x.ch), rest = X.opAll(x.ch).filter(z => z[0].id !== op.id).slice(0, 3); return el('div', { className: 'wk' }, el('div', {}, el('b', { textContent: x.ch.name }), el('br'), el('span', { className: 'soft', textContent: `En ${op.f}: ${op.v}. También toca ${rest.map(([n, c]) => `${n.f}: ${n.v} (${c})`).join(', ')}.` })), el('button', { textContent: 'Cambiar', onclick: async () => { const n = await pickOp(x.ch.name, op); if (n) { place(x.ch, n); paint(); } } }), el('button', { textContent: 'Vale', onclick: () => { (cfg().capok ||= {})[x.ch.id] = 1; X.saveCfg(); paint(); } })); }) : [el('p', { textContent: 'Todo revisado.' })])); }; paint(); const r = await sheet('Capítulos en varias subaperturas', [el('p', { className: 'soft', textContent: 'Solo cambia dónde se ordenan. La comparación con tus partidas va por posiciones.' }), box], [['Dejar todos como están', 'ok'], ['Cerrar', null, 'main']], 'wide'); if (r === 'ok') { for (const x of L) (cfg().capok ||= {})[x.ch.id] = 1; X.saveCfg(); } X.scopes(); bk.show(); }
+  function chapter(s, ch, v) {
     const { root, side, ends, cr } = info(ch), tot = treeValue(root, side, X.evals()), off = cfg().off[ch.id], d = el('details', { className: 'cp' + (off ? ' off' : ''), open: openC.has(ch.id) });
-    d.append(el('summary', {}, el('span', {}, el('i', { className: 'dt ' + side, title: side === 'w' ? 'Con blancas' : 'Con negras' }), ch.name, el('span', { className: 'soft sb', textContent: pl(ends.length, 'línea', 'líneas') + (off ? ' · no se entrena' : '') })), cr ? el('span', { className: 'cr', textContent: '★' + (cr < ends.length ? ' ' + cr : '') }) : '', val(tot, side), el('button', { className: 'mb', textContent: '⋯', ariaLabel: 'Opciones de ' + ch.name, onclick: e => { e.preventDefault(); chapterMenu(s, ch); } })));
+    d.append(el('summary', {}, el('span', {}, el('i', { className: 'dt ' + side, title: side === 'w' ? 'Con blancas' : 'Con negras' }), ch.name, el('span', { className: 'soft sb', textContent: pl(ends.length, 'línea', 'líneas') + (off ? ' · no se entrena' : '') })), cr ? el('span', { className: 'cr', textContent: '★' + (cr < ends.length ? ' ' + cr : '') }) : '', val(tot, side), el('button', { className: 'mb', textContent: '⋯', ariaLabel: 'Opciones de ' + ch.name, onclick: e => { e.preventDefault(); chapterMenu(s, ch, v); } })));
     const fill = () => { if (d.dataset.f) return; d.dataset.f = 1; d.append(el('div', { className: 'lns' }, ...lines(s, ch, root, side, ends, tot))); }; if (d.open) fill(); d.addEventListener('toggle', () => { if (d.open) { openC.add(ch.id); fill(); } else openC.delete(ch.id); }); return d;
   }
   const common = rows => { let i = 0; if (rows.length > 1) while (rows[0][i] && rows.every(r => r[i] === rows[0][i])) i++; return i; };
@@ -55,38 +73,41 @@ export function initBook(X) {
   }
 
   /* ---- opciones ---- */
-  async function studyMenu(s) {
-    const S = X.studies(), i = S.indexOf(s), all = s.chapters.every(c => cfg().off[c.id]), v = await menu(T(s), [['Entrenar', 'train'], ['Añadir capítulo', 'new'], ['Valorar líneas con el motor', 'ev'], ['Buscar huecos', 'ho'], ['Cambiar nombre', 'name'], i > 0 && ['Subir', 'up'], i < S.length - 1 && ['Bajar', 'down'], [all ? 'Volver a entrenarla' : 'No entrenar esta apertura', 'off'], ['Descargar PGN', 'pgn'], ['Borrar apertura', 'del', 'err']]);
-    if (v === 'train') return X.trainScope('s:' + s.id); if (v === 'new') return newChapter(s); if (v === 'ev' || v === 'ho') return runEval(s, v);
-    if (v === 'name') { const r = await form('Cambiar nombre', [{ k: 'n', t: 'Nombre', v: T(s), req: true }]); if (r) { s.alias = null; s.name = r.n; await saved(s); X.scopes(); } }
-    if (v === 'up' || v === 'down') { const j = i + (v === 'up' ? -1 : 1);[S[i], S[j]] = [S[j], S[i]]; cfg().ord = Object.fromEntries(S.map((x, k) => [x.id, k])); X.saveCfg(); X.scopes(); }
-    if (v === 'off') { for (const c of s.chapters) if (all) delete cfg().off[c.id]; else cfg().off[c.id] = 1; X.saveCfg(); X.stale(); }
-    if (v === 'pgn') download(T(s).replace(/[^\p{L}\d ._-]+/gu, ' ') + '.pgn', studyPgn(s));
-    if (v === 'del') { if (!await confirmar('Borrar apertura', `Se borra «${T(s)}» con sus ${s.chapters.length} capítulos. No se puede deshacer. En Lichess no cambia nada.`, 'Borrar')) return; await D.deleteStudy(s.id).then(() => { S.splice(S.indexOf(s), 1); X.stale(); X.scopes(); }).catch(() => toast('No se ha podido borrar.')); }
+  async function groupMenu(name, L, scope, g, v0) {
+    const off = L.every(x => cfg().off[x.ch.id]), v = await menu(name, [['Entrenar', 'train'], ['Añadir capítulo', 'new'], ['Valorar líneas con el motor', 'ev'], ['Buscar huecos', 'ho'], [off ? 'Volver a entrenarla' : 'No entrenar esta parte', 'off'], ['Descargar PGN', 'pgn'], ['Borrar', 'del', 'err']]);
+    if (v === 'train') return X.trainScope(scope); if (v === 'new') return newChapter(g.side, v0?.n || g.vars[0].n); if (v === 'ev' || v === 'ho') return runEval({ name, chapters: L.map(x => x.ch) }, v);
+    if (v === 'off') { for (const { ch } of L) if (off) delete cfg().off[ch.id]; else cfg().off[ch.id] = 1; X.saveCfg(); X.stale(); }
+    if (v === 'pgn') download(name.replace(/[^\p{L}\d ._-]+/gu, ' ') + '.pgn', L.map(x => chPgn(x.s, x.ch)).join('\n'));
+    if (v === 'del') { if (!await confirmar('Borrar ' + name, `Se borran ${pl(L.length, 'capítulo', 'capítulos')} con sus líneas. No se puede deshacer. En Lichess no cambia nada.`, 'Borrar')) return; for (const s of new Set(L.map(x => x.s))) { const was = s.chapters.slice(); s.chapters = s.chapters.filter(c => !L.some(x => x.ch === c)); if (!await saved(s)) s.chapters = was; } X.stale(); X.scopes(); }
     if (v) bk.show();
   }
-  async function chapterMenu(s, ch) {
-    const i = s.chapters.indexOf(ch), n = s.chapters.length, off = cfg().off[ch.id], { cr, ends, root, side } = info(ch), allc = ends.length && cr === ends.length;
-    const v = await menu(ch.name, [['Editar en el tablero', 'edit'], ['Entrenar', 'train'], [allc ? 'Quitar de críticas' : 'Marcar como crítico', 'crit'], ['Cambiar nombre', 'name'], [`Entreno con ${side === 'w' ? 'blancas' : 'negras'}: cambiar color`, 'side'], i > 0 && ['Subir', 'up'], i < n - 1 && ['Bajar', 'down'], ['Mover a otra apertura', 'move'], [off ? 'Volver a entrenarlo' : 'No entrenar este capítulo', 'off'], ['Descargar PGN', 'pgn'], ['Borrar capítulo', 'del', 'err']]);
+  async function chapterMenu(s, ch, vr) {
+    const S2 = vr?.items.map(x => x.ch) || [ch], i = S2.indexOf(ch), n = S2.length, off = cfg().off[ch.id], { cr, ends, root, side } = info(ch), allc = ends.length && cr === ends.length;
+    const v = await menu(ch.name, [['Editar en el tablero', 'edit'], ['Entrenar', 'train'], [allc ? 'Quitar de críticas' : 'Marcar como crítico', 'crit'], ['Cambiar nombre', 'name'], [`Entreno con ${side === 'w' ? 'blancas' : 'negras'}: cambiar color`, 'side'], i > 0 && ['Subir', 'up'], i < n - 1 && ['Bajar', 'down'], ['Cambiar de apertura', 'move'], [off ? 'Volver a entrenarlo' : 'No entrenar este capítulo', 'off'], ['Descargar PGN', 'pgn'], ['Borrar capítulo', 'del', 'err']]);
     if (v === 'edit') return X.ana.chapter(s, ch); if (v === 'train') { delete cfg().off[ch.id]; X.stale(); return X.trainScope('c:' + ch.id); }
     if (v === 'crit') { walk(root, x => { if (x.n) { x.n = x.n.filter(y => y !== 250 && y !== 251); if (!x.n.length) x.n = null; } }); if (allc) delete ch.crit; else ch.crit = true; ch.mt = toMt(root); cache.delete(root); await saved(s, ch); }
     if (v === 'name') { const r = await form('Cambiar nombre', [{ k: 'n', t: 'Nombre', v: ch.name, req: true }]); if (r) { ch.name = r.n; await saved(s, ch); } }
     if (v === 'side') { cfg().sides[ch.id] = side === 'w' ? 'b' : 'w'; X.saveCfg(); X.stale(); }
-    if (v === 'up' || v === 'down') { const j = i + (v === 'up' ? -1 : 1);[s.chapters[i], s.chapters[j]] = [s.chapters[j], s.chapters[i]]; await saved(s); }
-    if (v === 'move') { const o = X.studies().filter(x => x !== s); if (!o.length) return toast('No hay otra apertura.'); const r = await form('Mover capítulo', [{ k: 's', t: 'A la apertura', opts: o.map(x => [x.id, T(x)]) }], 'Mover'); if (r) { const t = o.find(x => x.id === r.s); t.chapters.push(ch); if (await saved(t, ch)) { s.chapters.splice(i, 1); await saved(s); } else t.chapters.pop(); } }
+    if (v === 'up' || v === 'down') { const j = i + (v === 'up' ? -1 : 1);[S2[i], S2[j]] = [S2[j], S2[i]]; const co = cfg().co ||= {}; S2.forEach((c, k) => { co[c.id] = k; }); X.saveCfg(); }
+    if (v === 'move') { const n2 = await pickOp('Apertura de este capítulo', X.opOf(ch)); if (n2) { place(ch, n2); X.scopes(); } }
     if (v === 'off') { if (off) delete cfg().off[ch.id]; else cfg().off[ch.id] = 1; X.saveCfg(); X.stale(); }
     if (v === 'pgn') download(ch.name.replace(/[^\p{L}\d ._-]+/gu, ' ') + '.pgn', chPgn(s, ch));
-    if (v === 'del') { if (!await confirmar('Borrar capítulo', `Se borra «${ch.name}» con sus ${ends.length} líneas. No se puede deshacer.`, 'Borrar')) return; s.chapters.splice(i, 1); await saved(s); X.scopes(); }
+    if (v === 'del') { if (!await confirmar('Borrar capítulo', `Se borra «${ch.name}» con sus ${ends.length} líneas. No se puede deshacer.`, 'Borrar')) return; s.chapters.splice(s.chapters.indexOf(ch), 1); await saved(s); X.scopes(); }
     if (v) bk.show();
   }
-  bk.newStudy = async () => { const r = await form('Nueva apertura', [{ k: 'n', t: 'Nombre', req: true, ph: 'Por ejemplo: Francesa' }], 'Crear'); if (!r) return; const s = { id: newId('app-'), name: r.n, alias: null, chapters: [], remote_updated: null }; X.studies().push(s); if (!await saved(s)) { X.studies().pop(); return; } bk.sort(); openS.add(s.id); X.scopes(); bk.show(); };
-  async function newChapter(s) { const w = s.chapters.at(-1), r = await form('Nuevo capítulo', [{ k: 'n', t: 'Nombre', req: true }, { k: 'c', t: 'Llevas', opts: [['w', 'Blancas'], ['b', 'Negras']], v: w ? X.sideOf(w) : 'w' }], 'Crear'); if (!r) return; const ch = { id: newId('app-'), name: r.n, fen: '', side: r.c, mt: '' }; s.chapters.push(ch); if (!await saved(s, ch)) { s.chapters.pop(); return; } openS.add(s.id); X.ana.chapter(s, ch); }
+  /* Dónde se guarda un capítulo nuevo: con los de su apertura, o en un grupo nuevo */
+  const host = (side, n) => all().find(x => x.side === side && x.op.fid === n.fid)?.s || (() => { const s = { id: newId('app-'), name: n.f, alias: null, chapters: [], remote_updated: null }; X.studies().push(s); return s; })();
+  async function newChapter(side = 'w', op = null) {
+    const nm = el('input', { type: 'text', placeholder: 'Por ejemplo: Avance con h4' }), co = el('select', {}, el('option', { value: 'w', textContent: 'Blancas' }), el('option', { value: 'b', textContent: 'Negras' })), au = el('input', { type: 'checkbox', checked: !op }); co.value = side;
+    const n = await pickOp('Capítulo nuevo', op, 'Crear', [el('label', { className: 'fld' }, 'Nombre', nm), el('label', { className: 'fld' }, 'Llevas', co), el('label', { className: 'ic2', style: 'padding-left:0' }, au, 'Que la app la elija por las jugadas')]); if (!n) return;
+    const s = host(co.value, au.checked ? NONE : n), ch = { id: newId('app-'), name: nm.value.trim() || 'Capítulo nuevo', fen: '', side: co.value, mt: '' }; s.chapters.push(ch); if (!au.checked) place(ch, n); if (!await saved(s, ch)) { s.chapters.pop(); return; } X.scopes(); X.ana.chapter(s, ch);
+  }
   /* Desde una partida o el análisis libre: mete la línea en un capítulo */
   bk.addLine = async (ucis, fen, side, key) => {
-    if (fen) return toast('Solo se pueden añadir líneas que empiezan en la posición inicial.'); const S = X.studies(); if (!S.length) return toast('Primero crea una apertura en Repertorio.');
+    if (fen) return toast('Solo se pueden añadir líneas que empiezan en la posición inicial.'); const S = X.studies();
     let best = null; for (const s of S) for (const ch of s.chapters) { if (ch.fen || X.sideOf(ch) !== side) continue; let n = X.treeOf(ch), k = 0; for (const u of ucis) { const x = n.ch.find(c => c.u === u); if (!x) break; n = x; k++; } if (!best || k > best.k) best = { s, ch, k }; }
-    const r = await form('Añadir al repertorio', [{ k: 'c', t: 'En el capítulo', opts: [...S.flatMap(s => s.chapters.filter(c => !c.fen).map(c => [c.id, `${T(s)} · ${c.name}`])), ['new', 'Capítulo nuevo…']], v: best?.k ? best.ch.id : undefined }], 'Añadir', best?.k ? `Es donde más coincide: ${Math.ceil(best.k / 2)} jugadas.` : ''); if (!r) return;
-    let s, ch; if (r.c === 'new') { const q = await form('Capítulo nuevo', [{ k: 's', t: 'Apertura', opts: S.map(x => [x.id, T(x)]) }, { k: 'n', t: 'Nombre', req: true }], 'Crear'); if (!q) return; s = S.find(x => x.id === q.s); ch = { id: newId('app-'), name: q.n, fen: '', side, mt: '' }; s.chapters.push(ch); } else { s = S.find(x => x.chapters.some(c => c.id === r.c)); ch = s.chapters.find(c => c.id === r.c); }
+    const r = await form('Añadir al repertorio', [{ k: 'c', t: 'En el capítulo', opts: [...bk.groups().filter(g => g.side === side).flatMap(g => g.items.filter(x => !x.ch.fen).map(x => [x.ch.id, X.chName(x.ch)])), ['new', 'Capítulo nuevo…']], v: best?.k ? best.ch.id : undefined }], 'Añadir', best?.k ? `Es donde más coincide: ${Math.ceil(best.k / 2)} jugadas.` : ''); if (!r) return;
+    let s, ch; if (r.c === 'new') { const op = openingOf(ucis), q = await form('Capítulo nuevo', [{ k: 'n', t: 'Nombre', req: true }], 'Crear', `Irá en ${op.f}: ${op.v}.`); if (!q) return; s = host(side, op); ch = { id: newId('app-'), name: q.n, fen: '', side, mt: '' }; s.chapters.push(ch); place(ch, op); } else { s = S.find(x => x.chapters.some(c => c.id === r.c)); ch = s.chapters.find(c => c.id === r.c); }
     const root = X.treeOf(ch), k = mergeTree(root, buildTree({ fen: '', mt: ucis.join(' ') })); fixKeys(root, ch); ch.mt = toMt(root); if (!await saved(s, ch)) return; toast(k ? 'Añadido al repertorio' : 'Esa línea ya estaba'); X.ana.chapter(s, ch, ucis);
   };
   /* Tras mezclar, los árboles se vuelven a montar para que las claves sean correctas */
@@ -96,11 +117,11 @@ export function initBook(X) {
   async function runEval(s, kind) {
     if (halt) return toast('Ya hay una valoración en marcha.'); const jobs = new Map(), em = $('em');
     for (const ch of s.chapters) { const { side, root } = info(ch); for (const n of kind === 'ev' ? lineEnds(root, side) : rivalNodes(root, side, HOLE_PLY)) if (!X.evals().has(n.k)) jobs.set(n.k, { ch, n }); }
-    if (kind === 'ho' && s.chapters.some(ch => info(ch).ends.some(n => !X.evals().has(n.k)))) { em.textContent = `Primero valora las líneas de ${T(s)}.`; return; }
-    if (!jobs.size) { em.textContent = `${T(s)} ya está al día.`; return; }
+    if (kind === 'ho' && s.chapters.some(ch => info(ch).ends.some(n => !X.evals().has(n.k)))) { em.textContent = `Primero valora las líneas de ${s.name}.`; return; }
+    if (!jobs.size) { em.textContent = `${s.name} ya está al día.`; return; }
     halt = { stop: false }; $('stop').hidden = false; const list = [...jobs].map(([k, j]) => ({ k, fen: X.fenOf(j.ch, j.n).fen })), t0 = Date.now(); let buf = new Map(), err = ''; em.textContent = `Arrancando el motor: ${list.length} posiciones.`;
     const save = async () => { const b = buf; buf = new Map(); if (b.size) try { await D.saveEvals(b); } catch { err = ' Algunas no se han podido guardar.'; } };
-    try { await evaluate(list, DEPTH, async (k, r, n) => { X.evals().set(k, r); buf.set(k, r); if (n % 5 === 0 || n === list.length) { const left = Math.round((Date.now() - t0) / n * (list.length - n) / 60000); em.textContent = `${T(s)}: ${n} de ${list.length}. ${left ? 'Quedan unos ' + left + ' min. ' : ''}No cierres la app.`; } if (buf.size >= 40) await save(); }, () => halt.stop); await save(); em.textContent = (halt.stop ? 'Parado. Lo valorado queda guardado.' : `${T(s)}: listo.`) + err; } catch (e) { await save(); em.textContent = e.message || 'El motor ha fallado.'; }
+    try { await evaluate(list, DEPTH, async (k, r, n) => { X.evals().set(k, r); buf.set(k, r); if (n % 5 === 0 || n === list.length) { const left = Math.round((Date.now() - t0) / n * (list.length - n) / 60000); em.textContent = `${s.name}: ${n} de ${list.length}. ${left ? 'Quedan unos ' + left + ' min. ' : ''}No cierres la app.`; } if (buf.size >= 40) await save(); }, () => halt.stop); await save(); em.textContent = (halt.stop ? 'Parado. Lo valorado queda guardado.' : `${s.name}: listo.`) + err; } catch (e) { await save(); em.textContent = e.message || 'El motor ha fallado.'; }
     halt = null; $('stop').hidden = true; if (!$('rep').hidden) bk.show();
   }
   $('stop').onclick = () => { if (halt) halt.stop = true; };
@@ -135,7 +156,7 @@ export function initBook(X) {
   async function importText(t, name) {
     let out = []; try {
       const got = convertPgn(t); if (got.length) { for (const s of got) { const r = await putStudy(s, null, 'sumar'); out.push(`${s.name}: ${pl(r.neu, 'capítulo nuevo', 'capítulos nuevos')}`); } }
-      else { const gs = readPgn(t); if (!gs.length) throw 0; const S = X.studies(), r = await form('Importar PGN', [{ k: 's', t: 'En la apertura', opts: [...S.map(s => [s.id, T(s)]), ['', 'Apertura nueva']] }, { k: 'n', t: 'Nombre, si es nueva', v: name.replace(/\.\w+$/, '') }, { k: 'c', t: 'Llevas', opts: [['w', 'Blancas'], ['b', 'Negras']] }], 'Importar'); if (!r) return; let s = S.find(x => x.id === r.s); if (!s) { s = { id: newId('app-'), name: r.n || 'Importada', alias: null, chapters: [], remote_updated: null }; S.push(s); } gs.forEach((g, i) => s.chapters.push({ id: newId('app-'), name: g.h.ChapterName || (g.h.White && g.h.White !== '?' ? `${g.h.White} - ${g.h.Black || ''}` : g.h.Event && g.h.Event !== '?' ? g.h.Event : 'Capítulo ' + (s.chapters.length + 1)), fen: g.h.FEN || '', side: r.c, mt: g.mt })); await bk.save(s); out.push(`${T(s)}: ${pl(gs.length, 'capítulo nuevo', 'capítulos nuevos')}`); }
+      else { const gs = readPgn(t); if (!gs.length) throw 0; const S = X.studies(), r = await form('Importar PGN', [{ k: 'c', t: 'Llevas', opts: [['w', 'Blancas'], ['b', 'Negras']] }], 'Importar', 'Cada capítulo se coloca solo en su apertura.'); if (!r) return; const s = { id: newId('app-'), name: name.replace(/\.\w+$/, ''), alias: null, chapters: [], remote_updated: null }; S.push(s); gs.forEach((g, i) => s.chapters.push({ id: newId('app-'), name: g.h.ChapterName || (g.h.White && g.h.White !== '?' ? `${g.h.White} - ${g.h.Black || ''}` : g.h.Event && g.h.Event !== '?' ? g.h.Event : 'Capítulo ' + (s.chapters.length + 1)), fen: g.h.FEN || '', side: r.c, mt: g.mt })); await bk.save(s); out.push(`${T(s)}: ${pl(gs.length, 'capítulo nuevo', 'capítulos nuevos')}`); }
     } catch (e) { if (e) console.error(e); out.push(`${name}: no he podido leerlo como PGN.`); }
     bk.sort(); X.stale(); X.scopes(); bk.show(); $('em').textContent = 'Listo. ' + out.join('. ');
   }
@@ -149,13 +170,12 @@ export function initBook(X) {
   };
 
   /* ---- copia de seguridad ---- */
-  const chPgn = (s, ch) => toPgn(X.treeOf(ch), ch.fen, { Event: `${T(s)}: ${ch.name}`, StudyName: T(s), ChapterName: ch.name, Orientation: X.sideOf(ch) === 'w' ? 'white' : 'black' });
-  const studyPgn = s => s.chapters.map(c => chPgn(s, c)).join('\n');
+  const chPgn = (s, ch) => toPgn(X.treeOf(ch), ch.fen, { Event: `${X.opOf(ch).f}: ${ch.name}`, StudyName: X.opOf(ch).f, ChapterName: ch.name, Orientation: X.sideOf(ch) === 'w' ? 'white' : 'black' });
   async function allPgn() { const o = [], N = X.studies().reduce((a, s) => a + s.chapters.length, 0); let k = 0; for (const s of X.studies()) for (const c of s.chapters) { if (k++ % 4 === 0) { toast(`Preparando la copia: ${Math.round(k / N * 100)} %`); await X.wait(10); } o.push(chPgn(s, c)); } return o.join('\n'); }
   bk.backup = async () => { try { const d = new Date().toISOString().slice(0, 10); download(`ajedrez-repertorio-${d}.pgn`, await allPgn()); await X.wait(400); download(`ajedrez-partidas-${d}.pgn`, await X.games.allPgn()); cfg().bk = Date.now(); X.saveCfg(); bk.remind(); } catch (e) { console.error(e); toast('No se ha podido preparar la copia.'); } };
   bk.remind = () => { const n = cfg().bk ? Math.floor((Date.now() - cfg().bk) / 864e5) : null, late = n !== null && n > 30; for (const id of ['bkn', 'bka']) $(id).hidden = !late; if (late) $('bkt').textContent = `Hace ${n} días que no descargas una copia de tu repertorio y tus partidas.`; $('bkd').textContent = n === null ? 'Todavía no has descargado ninguna copia.' : n ? `Última copia: hace ${pl(n, 'día', 'días')}.` : 'Última copia: hoy.'; };
-  $('bkn').onclick = $('bkb').onclick = bk.backup; $('rnew').onclick = bk.newStudy; $('rimp').onclick = bk.importMenu; $('cimp').onclick = bk.importLichess;
+  $('bkn').onclick = $('bkb').onclick = bk.backup; $('rnew').onclick = () => newChapter(); $('rimp').onclick = bk.importMenu; $('cimp').onclick = bk.importLichess;
   /* filtro rápido por nombre */
-  $('rq').oninput = e => { const n = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), q = n(e.target.value.trim()); if (!q) return bk.show(); $('studies').replaceChildren(...X.studies().filter(s => n(T(s)).includes(q) || s.chapters.some(c => n(c.name).includes(q))).map(s => { if (n(T(s)).includes(q)) return study(s); const d = study(s, s.chapters.filter(c => n(c.name).includes(q))); d.open = true; return d; })); };
+  $('rq').oninput = e => { const n = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), q = n(e.target.value.trim()); if (!q) return bk.show(); const G = bk.groups(all().filter(x => n(`${x.op.f} ${x.op.v} ${x.ch.name}`).includes(q))); $('studies').replaceChildren(...(G.length ? G.map(g => fam(g, true)) : [el('p', { textContent: 'Nada con ese nombre.' })])); };
   return bk;
 }

@@ -1,6 +1,6 @@
 // Trae partidas de estudios de Lichess, de Lichess y de chess.com, y las deja todas con el mismo formato.
-import { Chess } from './chess.js?v=23';
-import { START, compact } from './core.js?v=23';
+import { Chess } from './chess.js?v=24';
+import { START, compact } from './core.js?v=24';
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
 const clk = s => { const m = s.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/); return m ? +m[1] * 3600 + +m[2] * 60 + Math.round(+m[3]) : null; };
 
@@ -58,10 +58,12 @@ export function fromChesscom(g, user) {
 
 const J = async (u, o) => { const r = await fetch(u, o); if (r.status === 404) return null; if (r.status === 429) throw new Error('Demasiadas peticiones seguidas. Prueba en un par de minutos.'); if (!r.ok) throw new Error('No responde (' + r.status + ').'); return r; };
 /* since en milisegundos; each recibe tandas de partidas */
-export async function getChesscom(user, since, each) {
+/* Nombre tal como lo escribe la web, o null si no existe */
+export async function userExists(web, u) { const r = await J(web === 'cc' ? `https://api.chess.com/pub/player/${encodeURIComponent(u.toLowerCase())}` : `https://lichess.org/api/user/${encodeURIComponent(u)}`); if (!r) return null; const d = await r.json(); return d.username || u; }
+export async function getChesscom(user, since, each, stop) {
   const a = await J(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`); if (!a) throw new Error('No existe el usuario ' + user + ' en chess.com.');
   const months = (await a.json()).archives.filter(u => { const [y, m] = u.split('/').slice(-2); return Date.UTC(+y, +m, 1) > since; });
-  for (const u of months.reverse()) { const r = await J(u); if (!r) continue; await each((await r.json()).games.filter(g => g.end_time * 1000 > since).map(g => { try { return fromChesscom(g, user); } catch { return null; } }).filter(Boolean), u.split('/').slice(-2).reverse().join('/')); }
+  for (const u of months.reverse()) { if (stop?.()) return; const r = await J(u); if (!r) continue; await each((await r.json()).games.filter(g => g.end_time * 1000 > since).map(g => { try { return fromChesscom(g, user); } catch { return null; } }).filter(Boolean), u.split('/').slice(-2).reverse().join('/')); }
 }
 export async function getLichess(user, since, each) {
   const r = await J(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?since=${since}&clocks=true&opening=true`, { headers: { Accept: 'application/x-ndjson' } }); if (!r) return;

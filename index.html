@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-v="23"><head><meta charset="utf-8">
+<html lang="es" data-v="24"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Entrenador de ajedrez</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,7 +40,9 @@ input[type=email],input[type=password],input[type=text]{font:inherit;font-weight
 <label>Contraseña<input id="pass" type="password" autocomplete="current-password" minlength="8" required></label>
 <div class="act"><button class="main" id="in" type="submit">Entrar</button><button type="button" id="new">Crear cuenta</button></div>
 <p id="lm" class="soft" aria-live="polite">Para crear una cuenta, tu correo tiene que estar invitado.</p></form></section>
-<section id="cta" hidden><div class="wrap form" style="max-width:640px"><h2>Tus datos</h2><p class="soft">Tus partidas salen siempre con este nombre.</p><div class="set"><label class="fld">Nombre<input type="text" id="uno" name="ajedrez-n" autocomplete="off" data-1p-ignore data-lpignore="true"></label><label class="fld">Apellido<input type="text" id="uap" name="ajedrez-a" autocomplete="off" data-1p-ignore data-lpignore="true"></label></div><p id="unm" class="soft" aria-live="polite"></p><h2>Lichess</h2><p id="lis"></p><div class="act"><button class="main" id="lic"></button><button id="cimp" hidden>Importar estudios</button></div>
+<section id="cta" hidden><div class="wrap form" style="max-width:640px"><h2>Tus datos</h2><p class="soft">Tus partidas salen siempre con este nombre.</p><div class="set"><label class="fld">Nombre<input type="text" id="uno" name="ajedrez-n" autocomplete="off" data-1p-ignore data-lpignore="true"></label><label class="fld">Apellido<input type="text" id="uap" name="ajedrez-a" autocomplete="off" data-1p-ignore data-lpignore="true"></label></div><p id="unm" class="soft" aria-live="polite"></p><h2>FIDE</h2><p class="soft">Con tu número FIDE, la app lee tu Elo estándar cada mes para la gráfica de Historial.</p><div class="acr"><input type="text" id="ufi" inputmode="numeric" name="ajedrez-f" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="Número FIDE" aria-label="Número FIDE"><button id="ufb">Guardar</button></div><p id="ufm" class="soft" aria-live="polite"></p>
+<h2>Cuentas de juego</h2><p class="soft">Pon todas las que uses. La app carga las partidas de todas y en todas sales con tu nombre. Solo hace falta el usuario, sin contraseña.</p><h3>Chess.com</h3><div id="acc-cc"></div><h3>Lichess</h3><div id="acc-li"></div><p id="ucm" class="soft" aria-live="polite"></p>
+<h2>Estudios de Lichess</h2><p id="lis"></p><div class="act"><button class="main" id="lic"></button><button id="cimp" hidden>Importar estudios</button></div>
 <h2>Leer planillas con IA</h2><p class="soft">Elige qué IA lee la foto de tus planillas. Se usa tu propia cuenta y no tiene coste añadido.</p><div class="set"><label class="fld">Preferida<select id="ia1"></select></label><label class="fld">De reserva<select id="ia2"></select></label></div><p id="ias" class="soft" aria-live="polite"></p><div id="iakb" hidden><label class="fld">Clave de Claude Console<input type="text" id="iak" name="ajedrez-k" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc"></label><button id="iaks">Guardar clave</button></div>
 <h2>Copia de seguridad</h2><p>Descarga todo tu repertorio y tus partidas en PGN, con variantes y comentarios.</p><button id="bkb">Descargar copia</button><p id="bkd" class="soft" style="margin-top:8px"></p>
 <h2>Tu cuenta</h2><p id="who"></p><button id="out">Cerrar sesión</button></div></section>
@@ -59,7 +61,7 @@ input[type=email],input[type=password],input[type=text]{font:inherit;font-weight
 <section id="tac" class="exs" hidden><div class="wrap tg"><div class="bar"><select id="ts" aria-label="Origen"></select><select id="tth" aria-label="Tema"></select><button id="tload" class="hb">Cargar más</button><button id="tcfg" class="hb" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6h9M15 6h3M2 14h3M9 14h9"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button></div><div id="tls" class="stw"></div><div id="tb"></div>
 <div class="side"><div id="tq" class="q" aria-live="polite"></div><div id="tx" class="soft gin"></div><div id="tn"></div>
 <div class="act"><button id="tsol" hidden>Ver solución</button></div><div class="act" id="tmore" hidden><button id="tnext" class="main">Siguiente</button><button id="tan">Analizar</button><button id="tgame">Ver partida</button><button id="tflag">Eliminar</button></div></div></div></section>
-<section id="pla" class="exs" hidden><div class="wrap tg"><div class="bar"><select id="pty" aria-label="Tipo de error"></select><button id="pcfg" class="hb" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6h9M15 6h3M2 14h3M9 14h9"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button></div><div id="pls" class="stw"></div><div id="pb"></div>
+<section id="pla" class="exs" hidden><div class="wrap tg"><div class="bar"><select id="pty" aria-label="Tipo de error"></select><select id="por" aria-label="Origen del error"></select><button id="pcfg" class="hb" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6h9M15 6h3M2 14h3M9 14h9"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button></div><div id="pls" class="stw"></div><div id="pb"></div>
 <div class="side"><div id="pq" class="q" aria-live="polite"></div><div id="px" class="soft gin"></div><div id="po" hidden></div><div id="pn"></div>
 <div class="act"><button id="psol" hidden>Ver solución</button></div><div class="act" id="pmore" hidden><button id="pnext" class="main">Siguiente</button><button id="pan">Analizar</button><button id="pgame">Ver partida</button><button id="pflag">Eliminar</button></div></div></div></section>
 <section id="exd" hidden><div class="wrap" id="exb" style="padding-bottom:48px"></div></section>
@@ -99,7 +101,7 @@ input[type=email],input[type=password],input[type=text]{font:inherit;font-weight
 <div id="als" class="stw"></div>
 <div id="ab"><div id="board" role="application" aria-label="Tablero"></div></div>
 <div class="side"><div id="ask" aria-live="polite"></div><p id="ctx" class="soft"></p><div id="note"></div>
-<div class="act"><button id="dunno" hidden>No lo sé</button><button id="next" class="main" hidden>Siguiente línea</button><button id="again" hidden>Repetir</button></div>
+<div class="act"><button id="next" class="main" hidden>Siguiente línea</button><button id="again" hidden>Repetir</button></div>
 <div class="act" id="nav2" hidden><button id="prev" aria-label="Jugada anterior">‹</button><button id="fwd" aria-label="Jugada siguiente">›</button><button id="li">Abrir en el tablero</button></div>
 <div id="moves" class="soft"></div></div>
 </div></section>
@@ -111,7 +113,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
 .ch button{padding:6px 10px;font-size:14px}.set{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.set label{display:grid;gap:4px;align-content:start}
 input[type=file]{font:inherit;max-width:100%;padding:12px;border:2px dashed var(--line);border-radius:8px;width:100%;font-size:16px}
 </style>
-<section id="rep" hidden><div class="wrap"><div class="rh"><input type="search" id="rq" placeholder="Buscar apertura o capítulo" aria-label="Buscar apertura o capítulo" autocomplete="off"><button id="rnew">+ Apertura</button><button id="rimp">Importar</button></div>
+<section id="rep" hidden><div class="wrap"><div class="rh"><input type="search" id="rq" placeholder="Buscar apertura o capítulo" aria-label="Buscar apertura o capítulo" autocomplete="off"><button id="rnew">+ Capítulo</button><button id="rimp">Importar</button></div>
 <div id="bka" class="coach" hidden><p id="bkt"></p><button id="bkn">Descargar copia</button></div><p id="em" class="soft" aria-live="polite"></p><button id="stop" hidden>Parar</button><div id="studies"></div>
 <input type="file" id="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn" multiple hidden></div></section>
 
@@ -301,11 +303,36 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}#studies su
 /* móvil: pantalla fija, sin zoom */
 @media(pointer:coarse){html,body{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-text-size-adjust:100%}button,select,label,summary,a{touch-action:manipulation}}
 @media(max-width:859px){#ana:not(.isg) #nsc{height:auto;max-height:84px!important}}
+/* --- versión 24 --- */
+.thb{background:none;border:0;padding:0;min-height:0;margin:0;color:var(--soft);font:inherit;font-size:13px;line-height:1.15;text-align:right;justify-content:flex-end;cursor:pointer;display:inline;white-space:normal;border-radius:3px}.thb.on{color:var(--ink);font-weight:700}.thb i{font-style:normal;margin-left:2px}.thb.c0,.thb.a0{text-align:left;font-size:15px;font-weight:700;color:var(--ink)}.thb:hover{text-decoration:underline;text-underline-offset:3px}
+#ir .blk{margin-top:22px}#ir .pth,#ir .aph{position:sticky;top:40px;z-index:3;background:var(--bg);margin-top:0;border:0;border-bottom:1px solid var(--line);min-height:32px;align-items:end;padding:4px 0}
+#ir .ptr,#ir .pth{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(60px,1fr) 66px 86px 86px 28px 52px 56px;gap:10px;align-items:center}#ir .pth{align-items:end}.ptr .num{text-align:right}#ir .pth .c5,#ir .pth .c6{text-align:right;font-size:13px;color:var(--soft)}.nil{opacity:.45}
+.ptr .c0{justify-content:flex-start;text-align:left}.pts .c0{padding-left:22px}
+#ir .tot{display:flex;gap:10px 36px;margin:14px 0 0;align-items:stretch;flex-wrap:nowrap}#ir .tot>div{display:grid;grid-template-rows:52px auto;justify-items:center;align-items:center}#ir .tot>div>.sq2{margin:0;height:46px}#ir .tot b.num{font-size:30px;line-height:1}#ir .tot .evo{font-size:30px;width:auto;line-height:1}#ir .tot .tl2,#ir .tot>div>span:last-child{font-size:14px;color:var(--soft)}
+.totm{position:sticky;top:0;height:0;z-index:5;visibility:hidden}.totm.stk{visibility:visible}.totm>div{height:40px;display:flex;align-items:center;gap:22px;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px;color:var(--soft);white-space:nowrap}.totm b.num{color:var(--ink);font-size:17px}.totm .sq2{height:28px;min-width:54px;font-size:16px}.totm .evo{font-size:17px}
+.tno{color:var(--soft)!important;opacity:.6}
+#ir .apr{grid-template-columns:minmax(150px,1fr) 60px 64px 66px 60px 84px 74px 24px 40px 48px 46px;gap:9px}#ir .aph{align-items:end}.apr.low{color:var(--soft)}.apr.low .ptn{color:var(--soft)}.apr.low .ac{opacity:.6}.apx{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0 8px 22px;border-top:1px solid var(--line)}
+.rrw .rq{justify-self:end}.rrw{grid-template-columns:minmax(120px,1fr) 64px 64px 74px 64px auto 24px}
+.av>summary{font-weight:600}.mi2{text-align:left;white-space:normal;height:auto}.mi2 b{display:block}.mi2 .sb{display:block;font-weight:400}
+.xr .ac{padding:2px 6px;min-width:48px;justify-self:end}
+.acr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.acr input{flex:0 1 260px;min-width:0}.acr b{min-width:120px}#cta h3{margin:14px 0 2px;font-size:16px}
+#ufi{flex:1 1 150px!important}.acr>button{flex:none}#note p{margin:0 0 6px}#note:empty{display:none}
+#ifl{position:static!important}.pgb{margin-top:16px}#ir .ac{padding:3px 2px}
+@media(max-width:859px){
+.thb{font-size:10.5px}.thb.c0,.thb.a0{font-size:14px}#ir .blk{margin-top:18px}
+#ir .ptr,#ir .pth{grid-template-columns:minmax(0,1fr) 44px 48px 50px 22px;gap:6px}#ir .cb,#ir .ptr .skb,#ir .c5,#ir .c6{display:none}.pth span:nth-child(4){font-size:inherit}.pth span:nth-child(4)::after{content:none}.pts .c0{padding-left:13px}
+#ir .tot{gap:6px;justify-content:space-between}#ir .tot>div{grid-template-rows:44px auto}#ir .tot>div>.sq2{height:38px;min-width:66px;font-size:20px}#ir .tot b.num{font-size:21px}#ir .tot .evo{font-size:23px}#ir .tot .tl2,#ir .tot>div>span:last-child{font-size:12px}
+.totm>div{gap:9px;font-size:12px;justify-content:space-between}.totm b.num{font-size:15px}.totm .sq2{min-width:46px;font-size:14px;height:26px}
+#ir .apr{grid-template-columns:32px 46px 44px 40px 40px 40px 18px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"n n n n n n n n n" "a b c d e f g h i";gap:2px 4px;padding:6px 0}#ir .aph{padding:3px 0;gap:0 4px}#ir .a0{grid-area:n}#ir .a1{grid-area:a}#ir .a2{grid-area:b}#ir .ac{padding:2px 0;font-size:13px}#ir .a3{grid-area:c}#ir .a4{grid-area:d}#ir .a5{grid-area:e;display:block}#ir .a6{grid-area:f;display:block}#ir .a7,#ir .apr .evo{grid-area:g;justify-self:center}#ir .a8{grid-area:h}#ir .a9{grid-area:i}#ir .a10{display:none}#ir .aph .thb{font-size:10px;overflow:visible}#ir .aph .a0{font-size:14px}.apr .evo{font-size:15px;width:auto}.apx{padding-left:13px}
+#ir .rrw{grid-template-columns:minmax(0,1fr) 50px 50px 50px 50px 18px;grid-template-areas:"n a e p q v" ". g d m x .";gap:5px}#ir .rrw .ptn,#ir .rrw .rn{font-size:14px;gap:4px;white-space:nowrap}#ir .rrw .sq2{font-size:15px;padding:0}#ir .rrw>*{grid-area:auto}#ir .rrw>:nth-child(1){grid-area:n}#ir .rrw>:nth-child(2){grid-area:a}#ir .rrw>:nth-child(3){grid-area:e}#ir .rrw>:nth-child(4){grid-area:p;text-align:center}#ir .rrw>:nth-child(5){grid-area:q}#ir .rrw>.chips{display:contents!important}#ir .rrw>.evo{grid-area:v}#ir .rrw .chip{min-width:0;height:26px;font-size:14px}#ir .rrw .cg{grid-area:g}#ir .rrw .cd{grid-area:d}#ir .rrw .cm{grid-area:m}#ir .rrw .cx{grid-area:x}#ir .rrh{gap:0 6px}#ir .rrh>:nth-child(6),#ir .rrh>:nth-child(7){display:none}.rrw .rq{justify-self:stretch}
+#ana.isg #nsc{height:auto;max-height:108px!important}#ana.gp #nsc,#ana.gp #ngr,#ana.gp #gsum{display:none!important}.xh{flex-wrap:nowrap}.xh>span:first-child{white-space:nowrap}
+.exs .bar select{flex:1 1 0}
+}
 </style>
 <script>
 /* Si un archivo llega a medias o de otra versión, se limpia lo guardado y se recarga una vez */
 addEventListener('error', e => { if (!(e.error instanceof SyntaxError) && !(e.target && e.target.tagName === 'SCRIPT')) return; try { if (Date.now() - (+sessionStorage.rec || 0) < 60000) return; sessionStorage.rec = Date.now(); } catch { return; } (self.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).finally(() => location.replace(location.pathname + '?r=' + Date.now() + location.hash)); }, true);
 </script>
 <script src="supabase.js"></script>
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body></html>

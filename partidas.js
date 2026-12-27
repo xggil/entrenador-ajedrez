@@ -1,10 +1,12 @@
 // Partidas: carga, análisis en el ordenador, lista, visor y cruce con el repertorio.
-import { Chess } from './chess.js?v=23';
-import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=23';
-import * as I from './importa.js?v=23';
-import { analyse, positions, summarize } from './analiza.js?v=23';
-import { typeAll } from './errores.js?v=23';
-import { menu, form, confirmar, sheet, toast } from './ui.js?v=23';
+import { Chess } from './chess.js?v=24';
+import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=24';
+import * as I from './importa.js?v=24';
+import { analyse, positions, summarize } from './analiza.js?v=24';
+import { typeAll } from './errores.js?v=24';
+import { menu, form, confirmar, sheet, toast } from './ui.js?v=24';
+import { openingOf } from './aperturas.js?v=24';
+import { fideRead, fideSync } from './fide.js?v=24';
 export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
 export function initGames(X) {
@@ -13,7 +15,9 @@ export function initGames(X) {
   pg.load = async () => { games = (await D.loadGames()).sort((a, b) => (b.played_at || '').localeCompare(a.played_at || '')); const n = await D.notedIds().catch(() => new Set()); for (const g of games) g.noted = n.has(g.id); IX = null; };
 
   /* ---- tus partidas en cada posición ---- */
-  let IX = null; const posIndex = () => { if (IX) return IX; IX = new Map(); for (const g of games) { const ks = keysOf(g.fen, g.moves.split(' ')), seen = new Set(); ks.forEach((k, i) => { if (seen.has(k)) return; seen.add(k); const a = IX.get(k); if (a) a.push([g, i]); else IX.set(k, [[g, i]]); }); } return IX; };
+  let IX = null; const posIndex = () => { if (IX) return IX; IX = new Map(); for (const g of games) { const ks = keysOf(g.fen, g.moves.split(' ').slice(0, 60)), seen = new Set(); ks.forEach((k, i) => { if (seen.has(k)) return; seen.add(k); const a = IX.get(k); if (a) a.push([g, i]); else IX.set(k, [[g, i]]); }); } return IX; };
+  /* Apertura y subapertura por las posiciones, con el árbol fijo */
+  pg.eco = g => g._e ||= openingOf(g.moves.split(' '), g.fen); pg.opName = g => { const n = pg.eco(g); return n.f + (n.v === 'General' ? '' : ': ' + n.v); };
   pg.count = k => posIndex().get(k)?.length || 0;
   /* f: {col, kind}. Jugadas que siguieron tus partidas desde la posición k */
   pg.explore = (k, f = {}) => { const a = (posIndex().get(k) || []).filter(([g]) => (!f.col || g.color === f.col) && (!f.kind || g.kind === f.kind)), nx = new Map(), o = { n: a.length, res: 0, pts: 0 }; for (const [g, i] of a) { const u = g.moves.split(' ')[i], x = u && (nx.get(u) || { u, n: 0, res: 0, pts: 0 }), v = !g.result ? null : g.result === '1/2-1/2' ? .5 : (g.result === '1-0') === (g.color === 'w') ? 1 : 0; if (x) { x.n++; nx.set(u, x); } if (v !== null) { o.res++; o.pts += v; if (x) { x.res++; x.pts += v; } } } o.next = [...nx.values()].sort((a, b) => b.n - a.n); return o; };
@@ -25,26 +29,25 @@ export function initGames(X) {
   function index() {
     if (book) return book; book = { w: new Map(), b: new Map() };
     for (const s of X.studies()) for (const ch of s.chapters) {
-      if (cfg().off[ch.id] || ch.fen) continue; const side = X.sideOf(ch), M = book[side], st = [X.treeOf(ch)];
+      if (ch.fen) continue; const side = X.sideOf(ch), M = book[side], st = [X.treeOf(ch)];
       while (st.length) { const n = st.pop(); let r = M.get(n.k); if (!r) M.set(n.k, r = { mv: new Set(), main: new Set(), s, ch, n }); if (n.t === side) { const a = answers(n); if (a.main) { r.main.add(a.main.u); for (const x of [a.main, ...a.alts]) r.mv.add(x.u); } } else for (const x of n.ch) r.mv.add(x.u); st.push(...n.ch); }
     }
     return book;
   }
   pg.bookChanged = () => { book = null; for (const g of games) delete g._d; };
-  /* t: yo | rival | final | no. ply = jugada en la que se sale */
+  /* t: rival (N: el repertorio no lo cubre) | yo (No sé: estaba y no lo seguiste) | final | no. ply = jugada en la que se sale */
   pg.deviation = g => {
-    if (g._d) return g._d; if (g.fen) return g._d = { t: 'no' };
-    const M = index()[g.color], mv = g.moves.split(' '), ks = keysOf(null, mv.slice(0, 60)); let last = null;
+    if (g._d) return g._d; if (g.fen) return g._d = { t: 'no' }; const M = index()[g.color], mv = g.moves.split(' '), ks = keysOf(null, mv.slice(0, 60)); if (!M.size) return g._d = { t: 'rival', ply: 0, r: null, u: mv[0], k: ks[0] };
     for (let i = 0; i < ks.length - 1; i++) {
-      const r = M.get(ks[i]); if (!r) { if (last) break; continue; } if (!r.mv.size) { last = { t: 'final', ply: i, r }; continue; }
-      if (r.mv.has(mv[i])) { last = { t: 'final', ply: i + 1, r }; continue; }
-      if (i === 0) return g._d = { t: 'no', ply: 0 };
+      const r = M.get(ks[i]); if (!r) continue; if (!r.mv.size) return g._d = { t: 'final', ply: i, r }; if (r.mv.has(mv[i])) continue;
+      /* por otro orden de jugadas puede volver al repertorio */
+      let back = 0; for (let j = i + 1; j <= i + 8 && j < ks.length; j++) if (M.get(ks[j])) { back = j; break; } if (back) { i = back - 1; continue; }
       return g._d = { t: (i % 2 === 0) === (g.color === 'w') ? 'yo' : 'rival', ply: i, r, u: mv[i], k: ks[i] };
     }
-    return g._d = last && last.ply > 1 ? last : { t: 'no' };
+    return g._d = { t: 'final', ply: ks.length - 1, r: null };
   };
   const mvNo = p => Math.floor(p / 2) + 1, tight = (san, p) => mvNo(p) + (p % 2 ? '...' : '.') + say(san);
-  const DEV = { yo: ['Desvío', 'dy'], rival: ['Novedad', 'dr'], final: ['Repertorio', 'df'] };
+  const DEV = { yo: ['No sé', 'dy'], rival: ['N', 'dr'], final: ['Repertorio', 'df'] };
   /* Etiqueta de repertorio: palabra, jugada y valoración tras jugarla */
   function devLabel(g) {
     const d = pg.deviation(g); if (!DEV[d.t]) return null; const p = d.t === 'final' ? d.ply - 1 : d.ply, c = new Chess(); let m; g.moves.split(' ').slice(0, p + 1).forEach(u => { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); });
@@ -74,6 +77,8 @@ export function initGames(X) {
   let tipT; function tip(at, t) { document.querySelector('.tip')?.remove(); clearTimeout(tipT); const r = at.getBoundingClientRect(), e = el('div', { className: 'tip', textContent: t }); document.body.append(e); e.style.left = Math.max(6, Math.min(innerWidth - e.offsetWidth - 6, r.x + r.width / 2 - e.offsetWidth / 2)) + 'px'; e.style.top = r.y - e.offsetHeight - 6 + 'px'; tipT = setTimeout(() => e.remove(), 1800); }
   pg.accClass = a => a >= 90 ? 'ag' : a >= 80 ? 'ay' : 'ar';
   /* Cuadros: precisión con su color y total de errores en gris */
+  /* Puntos: rojo por debajo del 50 %, verde por encima del 55 %, sin redondear */
+  pg.ptsClass = v => v < 50 ? 'ar' : v > 55 ? 'ag' : 'ay';
   pg.accSq = a => el('b', { className: 'sq2 ' + (a == null ? 'na' : pg.accClass(a)), textContent: a == null ? '–' : Math.round(a) + ' %', title: a == null ? 'Sin analizar' : `Precisión: ${a.toLocaleString('es', { maximumFractionDigits: 1 })} %` });
   pg.errSq = (n, t) => el('b', { className: 'sq2 er' + (n == null ? ' na' : ''), textContent: n == null ? '–' : typeof n === 'number' ? n.toLocaleString('es', { useGrouping: 'always' }) : n, title: n == null ? 'Sin analizar' : t || `${n} ${n === 1 ? 'error' : 'errores'} en total` });
   const ICON = { lenta: ['Presencial', '<svg viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 1.5H8V8H1.5zM8 8h6.5v6.5H8z" fill="currentColor"/></svg>'], online: ['Online', '<svg viewBox="0 0 16 16"><path d="M9.5 0L2.5 9.2h4.3L5.9 16l7.6-9.8H9z" fill="currentColor"/></svg>'] };
@@ -92,16 +97,29 @@ export function initGames(X) {
 
   /* ---- carga ---- */
   /* Misma partida: mismas jugadas y mismo tipo. En las online manda su identificador */
-  const same = r => games.find(g => g.id !== r.id && g.moves === r.moves && (g.fen || null) === (r.fen || null) && (r.kind === 'lenta' || (r.source === 'propia' || g.source === 'propia') && (g.played_at || '').slice(0, 10) === (r.played_at || '').slice(0, 10))); pg.same = same;
-  pg.sync = async (quiet, only) => {
-    if (busy) return; busy = true; const c = cfg(), G = c.g ||= {}, msg = t => { if (!quiet || games.length === 0) $('gm').textContent = t; }, have = new Map(games.map(g => [g.id, g])), li = c.liuser || (c.gli !== 0 && L.account()); let added = 0, dup = 0; const errs = [];
-    const add = async rows => { const nw = rows.filter(r => { const o = have.get(r.id); if (!o) { if (same(r)) { dup++; return false; } return true; } dup++; return o.moves !== r.moves || (o.result !== r.result && r.result); }); if (!nw.length) return; const send = nw.map(r => ({ ...r, status: have.get(r.id)?.moves === r.moves ? have.get(r.id).status : 'pendiente' })); for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id); if (o) Object.assign(o, r, { _d: undefined }); else { games.push(r); have.set(r.id, r); added++; } } };
-    const from = () => { const d = new Date(); d.setMonth(d.getMonth() - (c.gmonths || 3)); return +d; };
-    if (li && only !== 'cc') try { msg('Cargando partidas de Lichess…'); const t0 = !only && G.li && G.lim === c.gmonths && (G.liu || li) === li ? G.li : from(), t = Date.now(); await I.getLichess(li, t0, add); G.li = t - 36e5; G.liu = li; G.lim = c.gmonths; } catch (e) { errs.push('Lichess: ' + e.message); }
-    if (c.ccuser && only !== 'li') try { msg('Cargando partidas de chess.com…'); const t0 = !only && G.cc && G.ccm === c.gmonths && G.ccu === c.ccuser ? G.cc : from(), t = Date.now(); await I.getChesscom(c.ccuser, t0, async (r, m) => { msg('chess.com ' + m + '…'); await add(r); }); G.cc = t - 36e5; G.ccu = c.ccuser; G.ccm = c.gmonths; } catch (e) { errs.push('chess.com: ' + e.message); }
-    if (!only) G.at = Date.now(); X.saveCfg(); games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || ''));
-    busy = false; IX = null; if (!quiet || added || errs.length) $('gm').textContent = (errs.length && !added && !dup ? '' : pg.told(added, quiet ? 0 : dup)) + (errs.length ? ' ' + errs.join(' ') : '');
-    if (!$('par').hidden) pg.show();
+  let PROP = null; const same = r => (r.kind === 'online' && r.source !== 'propia' ? PROP ||= games.filter(g => g.source === 'propia') : games).find(g => g.id !== r.id && g.moves === r.moves && (g.fen || null) === (r.fen || null) && (r.kind === 'lenta' || (r.source === 'propia' || g.source === 'propia') && (g.played_at || '').slice(0, 10) === (r.played_at || '').slice(0, 10))); pg.same = same;
+  /* Cuentas de juego: una o más en cada web */
+  const accs = () => { const c = cfg(); if (!c.ccs) c.ccs = c.ccuser ? [c.ccuser] : []; if (!c.lis) { const u = c.liuser || (c.gli !== 0 && L.account()); c.lis = u ? [u] : []; } return [...c.ccs.map(u => ['cc', u]), ...c.lis.map(u => ['li', u])]; };
+  const speed = tc => { const m = (tc || '').match(/^([\d.]+)\+(\d+)$/); if (!m) return 'otra'; const s = m[1] * 60 + 40 * m[2]; return s < 180 ? 'bala' : s < 600 ? 'blitz' : 'rapida'; };
+  let quit = false;
+  /* o: {who: [[web, usuario]], since, sp, ask}. Sin o, la carga automática: solo lo nuevo de cada cuenta */
+  pg.sync = async (quiet, o) => {
+    if (busy) return; busy = true; quit = false; PROP = null; const c = cfg(), G = c.g ||= {}, at = G.acc ||= {}, stop = el('button', { className: 'fc', textContent: 'Parar', onclick: () => { quit = true; } }), msg = t => { if (!quiet || !games.length) $('gm').replaceChildren(t + ' ', o ? stop : ''); }, have = new Map(games.map(g => [g.id, g])); let added = 0, dup = 0, hold = []; const errs = [];
+    if (G.cc && G.ccu) { at['cc:' + G.ccu] ||= G.cc; delete G.cc; } if (G.li && G.liu) { at['li:' + G.liu] ||= G.li; delete G.li; }
+    const pick = rows => rows.filter(r => { if (o?.sp && speed(r.tc) !== o.sp) return false; const h = have.get(r.id); if (!h) { if (same(r) || hold.some(x => x.id === r.id)) { dup++; return false; } return true; } dup++; return h.moves !== r.moves || (h.result !== r.result && r.result); });
+    const save = async nw => { const send = nw.map(r => ({ ...r, status: have.get(r.id)?.moves === r.moves ? have.get(r.id).status : 'pendiente' })); for (let i = 0; i < send.length; i += 100) { if (send.length > 300) msg(`Guardando ${i} de ${send.length}…`); await D.saveGames(send.slice(i, i + 100)); } for (const r of send) { const h = have.get(r.id); if (h) Object.assign(h, r, { _d: undefined, _e: undefined }); else { games.push(r); have.set(r.id, r); added++; } } };
+    const add = async rows => { const nw = pick(rows); if (!nw.length) return; if (o?.ask) { hold.push(...nw); return; } await save(nw); };
+    const def = () => { const d = new Date(); d.setMonth(d.getMonth() - 3); return +d; };
+    for (const [w, u] of o?.who || accs()) { if (quit) break; const k = w + ':' + u, t = Date.now(), t0 = o ? o.since : at[k] || def(), nm = w === 'cc' ? 'chess.com' : 'Lichess'; try { msg(`Mirando ${nm}, ${u}…`); await (w === 'cc' ? I.getChesscom : I.getLichess)(u, t0, async (r, m) => { await add(r); msg(`${nm}, ${u}: ${m}. ${hold.length + added} nuevas.`); }, () => quit); if (!quit && !o?.sp) at[k] = t - 36e5; } catch (e) { errs.push(`${nm}, ${u}: ${e.message}`); } }
+    if (hold.length) { const days = hold.map(g => g.played_at).sort(); if (hold.length < 200 || await confirmar(`${hold.length.toLocaleString('es', { useGrouping: 'always' })} partidas nuevas`, `Van de ${new Date(days[0]).toLocaleDateString('es', { month: 'long', year: 'numeric' })} a ${new Date(days.at(-1)).toLocaleDateString('es', { month: 'long', year: 'numeric' })}. Se cargan sin analizar; el ordenador las analiza de la más reciente a la más antigua cuando quieras.`, 'Cargar')) try { await save(hold); } catch { errs.push('No se han podido guardar todas.'); } }
+    if (!o) G.at = Date.now(); X.saveCfg(); order(); busy = false; if (!quiet || added || errs.length) $('gm').textContent = (errs.length && !added && !dup ? '' : pg.told(added, quiet ? 0 : dup)) + (quit ? ' Parado: puedes seguir otro día, no se repiten.' : '') + (errs.length ? ' ' + errs.join(' ') : ''); if (!$('par').hidden) pg.show();
+  };
+  /* Cuentas y número FIDE, en Cuenta */
+  pg.accounts = () => {
+    const c = cfg(); accs(); for (const [w, k] of [['cc', 'ccs'], ['li', 'lis']]) { const i = el('input', { type: 'text', placeholder: 'Usuario', ariaLabel: 'Usuario de ' + (w === 'cc' ? 'chess.com' : 'Lichess'), autocapitalize: 'off', spellcheck: false, name: 'ajedrez-' + w, autocomplete: 'off' }), b = el('button', { textContent: 'Añadir', onclick: async () => { const u = i.value.trim().replace(/^@/, ''); if (!u || u.includes('@')) return; if (c[k].some(x => x.toLowerCase() === u.toLowerCase())) { $('ucm').textContent = 'Esa cuenta ya está.'; return; } b.disabled = true; try { const n = await I.userExists(w, u); if (!n) { $('ucm').textContent = `No existe ${u} en ${w === 'cc' ? 'chess.com' : 'Lichess'}.`; return; } c[k] = [...c[k], n]; X.saveCfg(); $('ucm').textContent = `Añadida ${n}. Carga sus partidas en Partidas, con el botón +.`; pg.accounts(); } catch (e) { $('ucm').textContent = e.message; } finally { b.disabled = false; } } }); i.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+      $('acc-' + w).replaceChildren(...c[k].map(u => el('div', { className: 'acr' }, el('b', { textContent: u }), el('button', { className: 'fc', textContent: 'Quitar', onclick: async () => { if (!await confirmar('Quitar ' + u, 'Deja de cargar partidas nuevas de esta cuenta. Las que ya tienes no se borran.', 'Quitar')) return; c[k] = c[k].filter(x => x !== u); X.saveCfg(); pg.accounts(); } }))), el('div', { className: 'acr' }, i, b)); }
+    if (document.activeElement !== $('ufi')) $('ufi').value = c.fide || ''; $('ufm').textContent = c.fide ? `${c.fideN || 'Ficha ' + c.fide}${c.elo?.length ? `. Elo estándar: ${c.elo.at(-1)[1]}` : ''}` : '';
+    $('ufb').onclick = async () => { const id = $('ufi').value.replace(/\D/g, ''); if (!id) { delete c.fide; delete c.fideN; X.saveCfg(); $('ufm').textContent = 'Quitado.'; return; } $('ufm').textContent = 'Buscando la ficha…'; try { const r = await fideRead(id); if (!r.name) { $('ufm').textContent = 'No encuentro esa ficha.'; return; } if (id !== c.fide && !await confirmar('¿Eres tú?', `${r.name}${r.fed ? `, ${r.fed}` : ''}${r.now ? `. Elo estándar ${r.now}` : ''}`, 'Sí')) { $('ufm').textContent = ''; return; } if (id !== c.fide && c.fide) c.elo = []; Object.assign(c, { fide: id, fideN: r.name }); X.saveCfg(); await fideSync(X, true); pg.accounts(); } catch (e) { c.fide = id; X.saveCfg(); $('ufm').textContent = `${e.message} Guardado: la app lo intentará otro día.`; } };
   };
   /* Partidas de un estudio de Lichess. sumar: lo que falte; sustituir: manda Lichess */
   pg.importRows = async (rs, mode, quiet) => {
@@ -114,15 +132,15 @@ export function initGames(X) {
     for (let i = 0; i < send.length; i += 100) await D.saveGames(send.slice(i, i + 100)); for (const r of send) { const o = have.get(r.id), x = { ...r, noted: !!r.mt }; delete x.mt; if (o) Object.assign(o, x, { _d: undefined }); else games.push(x); }
     order(); if (!quiet && !$('par').hidden) pg.show(); return n;
   };
-  const order = () => { games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || '')); IX = null; };
+  const order = () => { PROP = null; games.sort((a, b) => (b.played_at || '').localeCompare(a.played_at || '')); IX = null; };
   /* Partida metida a mano o desde una planilla */
   pg.add = async g => { await D.saveGames([g]); const o = games.find(x => x.id === g.id), x = { ...g }; delete x.mt; if (o) Object.assign(o, x, { _d: undefined }); else games.push(x); order(); };
-  pg.touched = g => { delete g._d; delete g._h; IX = null; };
+  pg.touched = g => { delete g._e; delete g._d; delete g._h; IX = null; };
   pg.lastElo = () => { const g = games.find(g => g.kind === 'lenta' && (g.color === 'w' ? g.white_elo : g.black_elo)); return g && (g.color === 'w' ? g.white_elo : g.black_elo); };
   pg.tags = g => ({ Event: g.event || '?', Round: g.round, Date: g.played_at ? g.played_at.slice(0, 10).replace(/-/g, '.') : '????.??.??', White: pg.player(g, 'w'), Black: pg.player(g, 'b'), Result: g.result || '*', WhiteElo: g.white_elo, BlackElo: g.black_elo, TimeControl: g.tc });
   pg.allPgn = async () => { const M = await D.allMt(), o = []; for (const g of games) { o.push(toPgn(buildTree({ fen: g.fen || '', mt: M.get(g.id) || g.moves }), g.fen, pg.tags(g))); if (o.length % 40 === 0) await X.wait(0); } return o.join('\n'); };
   /* al abrir la app: según la frecuencia elegida */
-  pg.auto = () => { const d = cfg().gfreq ?? 1; if (d && (L.account() || cfg().liuser || cfg().ccuser) && Date.now() - (cfg().g?.at || 0) > d * 864e5) pg.sync(true); };
+  pg.auto = () => { const d = cfg().gfreq ?? 1; if (d && accs().length && Date.now() - (cfg().g?.at || 0) > d * 864e5) pg.sync(true); };
 
   /* Chrome frena las pestañas tapadas; un tono inaudible mientras se analiza lo evita (sale el icono del altavoz) */
   let ac = null, wl = null; const awake = async on => { try { if (on) wl = await navigator.wakeLock?.request('screen'); else { wl?.release(); wl = null; } } catch {} if (isPhone) return; try { if (on) { ac = new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 25; g.gain.value = .004; o.connect(g).connect(ac.destination); o.start(); ac.resume(); } else { ac?.close(); ac = null; } } catch {} };
@@ -155,13 +173,8 @@ export function initGames(X) {
   const RES = { g: 'Ganadas', t: 'Tablas', p: 'Perdidas', n: 'Sin resultado' }, out = g => !g.result ? 'n' : g.result === '1/2-1/2' ? 't' : (g.result === '1-0') === (g.color === 'w') ? 'g' : 'p';
   function filtered(noPos) {
     const qs = flat(F.q).split(/\s+/).filter(Boolean), P = !noPos && F.pos ? new Set((posIndex().get(F.pos.k) || []).map(x => x[0])) : null;
-    return games.filter(g => (F.k === 'all' || (F.k === 'pend' ? g.status !== 'analizada' : g.kind === F.k)) && (!P || P.has(g)) && (!F.set || F.set.ids.has(g.id)) && (!F.ev || evName(g) === F.ev) && (!F.pl || rival(g) === F.pl) && (!F.col || g.color === F.col) && (!F.res || out(g) === F.res) && (!F.from || (g.played_at || '') >= F.from) && (!F.to || (g.played_at || '9').slice(0, 10) <= F.to) && (!F.s || (DEV[F.s] ? pg.deviation(g).t === F.s : F.s === 'err' ? g.summary?.n[2] > 0 : F.s === 'nota' ? g.noted : true)) && (!qs.length || (h => qs.every(q => h.includes(q)))(g._h ||= flat(`${g.white} ${g.black} ${evName(g)} ${g.event} ${g.opening || ''} ${pg.OP(g)}`))));
+    return games.filter(g => (F.k === 'all' || (F.k === 'pend' ? g.status !== 'analizada' : g.kind === F.k)) && (!P || P.has(g)) && (!F.set || F.set.ids.has(g.id)) && (!F.ev || evName(g) === F.ev) && (!F.pl || rival(g) === F.pl) && (!F.col || g.color === F.col) && (!F.res || out(g) === F.res) && (!F.from || (g.played_at || '') >= F.from) && (!F.to || (g.played_at || '9').slice(0, 10) <= F.to) && (!F.s || (DEV[F.s] ? pg.deviation(g).t === F.s : F.s === 'err' ? g.summary?.n[2] > 0 : F.s === 'nota' ? g.noted : true)) && (!qs.length || (h => qs.every(q => h.includes(q)))(g._h ||= flat(`${g.white} ${g.black} ${evName(g)} ${g.event} ${g.opening || ''} ${pg.opName(g)}`))));
   }
-  /* Nombres en español de las aperturas más buscadas, para que la lupa las encuentre */
-  const ES = [['Sicilian', 'siciliana'], ['French', 'francesa'], ['Queens? Gambit|Queen.s Gambit', 'gambito de dama'], ['Slav', 'eslava'], ['Kings Indian|King.s Indian', 'india de rey'], ['Queens Indian|Queen.s Indian', 'india de dama'], ['Nimzo', 'nimzoindia'], ['English', 'inglesa'], ['Italian', 'italiana'], ['Ruy Lopez|Spanish', 'española'], ['Scandinavian', 'escandinava'], ['Dutch', 'holandesa'], ['Scotch', 'escocesa'], ['Vienna', 'vienesa'], ['Kings? Gambit|King.s Gambit', 'gambito de rey'], ['Philidor', 'philidor'], ['Russian|Petrov', 'petrov rusa'], ['Catalan', 'catalana'], ['London', 'londres'], ['Alekhine', 'alekhine'], ['Pirc', 'pirc'], ['Benoni', 'benoni'], ['Modern', 'moderna'], ['Four Knights', 'cuatro caballos'], ['Bishops Opening|Bishop.s Opening', 'apertura de alfil']].map(([a, b]) => [new RegExp(a, 'i'), b]);
-  pg.OP = g => ES.filter(([r]) => r.test(g.opening || '')).map(x => x[1]).join(' ');
-  const FAMS = { "Queen's Gambit": 'Gambito de dama', "King's Gambit": 'Gambito de rey', 'English Opening': 'Inglesa', 'Italian Game': 'Italiana', 'Ruy Lopez': 'Española', 'Ruy Lopez Opening': 'Española', 'Four Knights Game': 'Cuatro caballos', 'Vienna Game': 'Vienesa', 'Scotch Game': 'Escocesa', 'Bishop\'s Opening': 'Apertura de alfil', 'Slav Defense': 'Eslava', 'Semi-Slav Defense': 'Semieslava', 'Sicilian Defense': 'Siciliana', 'French Defense': 'Francesa', 'Caro-Kann Defense': 'Caro-Kann', 'Scandinavian Defense': 'Escandinava', 'Dutch Defense': 'Holandesa', "King's Indian Defense": 'India de rey', "King's Indian Attack": 'Ataque indio de rey', "Queen's Indian Defense": 'India de dama', 'Nimzo-Indian Defense': 'Nimzoindia', 'Nimzo Indian Defense': 'Nimzoindia', 'Indian Defense': 'India', 'Indian Game': 'India', "Petrov's Defense": 'Petrov', 'Russian Game': 'Petrov', 'Pirc Defense': 'Pirc', 'Modern Defense': 'Moderna', "Alekhine's Defense": 'Alekhine', 'Alekhine Defense': 'Alekhine', "Philidor Defense": 'Philidor', "Philidor's Defense": 'Philidor', 'Benoni Defense': 'Benoni', 'London System': 'Londres', 'Catalan Opening': 'Catalana', "Queen's Pawn Game": 'Peón de dama', "Queen's Pawn Opening": 'Peón de dama', "King's Pawn Game": 'Peón de rey', "King's Pawn Opening": 'Peón de rey', "Queen's Gambit Accepted": 'Gambito de dama aceptado', "Queen's Gambit Declined": 'Gambito de dama rehusado', 'Reti Opening': 'Réti', 'Réti Opening': 'Réti', 'Zukertort Opening': 'Zukertort', 'Three Knights Opening': 'Tres caballos', "Bird Opening": 'Bird', 'Englund Gambit': 'Gambito Englund', 'Benko Gambit': 'Gambito Benko', 'Grünfeld Defense': 'Grünfeld', 'Gruenfeld Defense': 'Grünfeld', 'Budapest Defense': 'Budapest', 'Old Indian Defense': 'India antigua', 'Bogo-Indian Defense': 'Bogoindia', 'Tarrasch Defense': 'Tarrasch', 'Trompowsky Attack': 'Trompowsky' };
-  pg.openName = n => FAMS[n] || FAMS[n.replace(/’/g, "'")] || n;
   const mine = g => !g.result ? 2 : g.result === '1/2-1/2' || (g.result === '1-0') === (g.color === 'w') ? 1 : 0;
   const date = g => g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' }) : 'sin fecha';
   function rows() {
@@ -177,7 +190,7 @@ export function initGames(X) {
     }), f.length > shown ? el('button', { textContent: `Ver más (${f.length - shown})`, onclick: () => { shown += 60; rows(); } }) : '');
     fit($('gl')); if (!f.length && games.length) $('gl').replaceChildren(el('p', { textContent: 'Ninguna partida con estos filtros.' }));
   }
-  const SN = { err: 'Con muy malas', yo: 'Desvío', rival: 'Novedad', final: 'Repertorio', nota: 'Con mis notas' }, day = d => new Date(d + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' });
+  const SN = { err: 'Con muy malas', rival: 'N: sin preparar', yo: 'No sé: me salgo yo', final: 'Sigo el repertorio', nota: 'Con mis notas' }, day = d => new Date(d + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: '2-digit' });
   function chipsRow(n) {
     const o = [], add = (t, k, v = '') => o.push(el('button', { className: 'fc', onclick: () => { F[k] = v; if (k === 'q') $('gq').value = ''; shown = 40; rows(); }, ariaLabel: 'Quitar filtro ' + t }, t, el('span', { textContent: ' ×' })));
     if (F.set) add(F.set.t, 'set', null); if (F.pos) add('Posición: ' + F.pos.t, 'pos', null); if (F.ev) add(F.ev, 'ev'); if (F.pl) add(F.pl, 'pl'); if (F.col) add(F.col === 'w' ? 'Con blancas' : 'Con negras', 'col'); if (F.res) add(RES[F.res], 'res'); if (F.from) add('Desde ' + day(F.from), 'from'); if (F.to) add('Hasta ' + day(F.to), 'to'); if (F.s) add(SN[F.s], 's');
@@ -192,21 +205,20 @@ export function initGames(X) {
   $('gfb').onclick = async () => { const r = await form('Filtros', [{ k: 'col', t: 'Color', opts: [['', 'Los dos'], ['w', 'Con blancas'], ['b', 'Con negras']], v: F.col }, { k: 'res', t: 'Resultado', opts: [['', 'Todos'], ...Object.entries(RES)], v: F.res }, { k: 's', t: 'Mostrar', opts: [['', 'Todas'], ...Object.entries(SN)], v: F.s }, { k: 'from', t: 'Desde', type: 'date', v: F.from }, { k: 'to', t: 'Hasta', type: 'date', v: F.to }], 'Aplicar'); if (r) { Object.assign(F, r); shown = 40; rows(); } };
   pg.home = () => {}; pg.show = () => rows();
   /* ---- añadir partidas ---- */
-  const go = v => e => e.target.closest('dialog').end(v), ask = (title, k, note, extra = []) => {
-    const c = cfg(), S = {}, sel = (n, o, v) => { S[n] = el('select', {}, ...o.map(([a, b]) => el('option', { value: a, textContent: b }))); S[n].value = v; return S[n]; }, u = el('input', { type: 'text', value: c[k] || (k === 'liuser' ? L.account() : '') || '', autocapitalize: 'off', spellcheck: false }), err = el('p', { className: 'err' });
-    return sheet(title, [el('label', { className: 'fld' }, 'Tu usuario', u), el('div', { className: 'set' }, el('label', { className: 'fld' }, 'Desde hace', sel('m', [[1, '1 mes'], [3, '3 meses'], [6, '6 meses'], [12, '1 año'], [36, '3 años']], c.gmonths || 3)), el('label', { className: 'fld' }, 'Cargar solas', sel('f', [[1, 'Cada día'], [7, 'Cada semana'], [0, 'Solo a mano']], c.gfreq ?? 1))), el('p', { className: 'soft', textContent: note }), err, el('button', { className: 'main wd', textContent: 'Cargar', onclick: e => { const x = u.value.trim(); if (!x) { err.textContent = 'Escribe tu usuario.'; return; } Object.assign(c, { [k]: x, gmonths: +S.m.value, gfreq: +S.f.value }); X.saveCfg(); go('sync')(e); } }), ...extra]);
-  };
+  async function online() {
+    const A = accs(); if (!A.length) { if (await confirmar('Partidas online', 'Primero escribe tus usuarios de chess.com o Lichess en Cuenta.', 'Ir a Cuenta')) X.view('cta'); return; }
+    const c = cfg(), r = await form('Partidas online', [{ k: 'who', t: 'Cuenta', opts: [['', 'Todas mis cuentas'], ...A.map(([w, u]) => [w + ':' + u, `${u} (${w === 'cc' ? 'chess.com' : 'Lichess'})`])] }, { k: 'm', t: 'Desde hace', opts: [[1, '1 mes'], [3, '3 meses'], [6, '6 meses'], [12, '1 año'], [36, '3 años'], [60, '5 años'], [120, '10 años'], [0, 'Todas']], v: 3 }, { k: 'sp', t: 'Ritmo', opts: [['', 'Todos'], ['bala', 'Bala (menos de 3 minutos)'], ['blitz', 'Blitz (de 3 a 10 minutos)'], ['rapida', 'Rápida (10 minutos o más)']] }, { k: 'f', t: 'Cargar las nuevas solas', opts: [[1, 'Cada día'], [7, 'Cada semana'], [0, 'Solo a mano']], v: c.gfreq ?? 1 }], 'Cargar', 'Las que ya tengas no se repiten. Si hay muchas, la app te dice cuántas antes de guardarlas.'); if (!r) return;
+    c.gfreq = +r.f; X.saveCfg(); const d = new Date(); d.setMonth(d.getMonth() - +r.m); return pg.sync(false, { who: r.who ? [[r.who.slice(0, 2), r.who.slice(3)]] : A, since: +r.m ? +d : 0, sp: r.sp, ask: true });
+  }
   pg.loadMenu = async () => {
-    const v = await menu('Añadir partidas', [['Planilla', 'foto'], ['Manual', 'mano'], ['Importar PGN', 'pgn'], ['Lichess', 'li'], ['Chess.com', 'cc']]);
-    if (v === 'foto' || v === 'mano') return X.sheet.open('', v); if (v === 'pgn') return importPgn();
-    if (v === 'cc' && await ask('Chess.com', 'ccuser', 'Las que ya tengas no se repiten.') === 'sync') return pg.sync(false, 'cc');
-    if (v === 'li') { const r = await ask('Lichess', 'liuser', 'Las que ya tengas no se repiten.', [el('button', { className: 'mi', textContent: 'Importar un estudio', onclick: go('est') })]); if (r === 'sync') return pg.sync(false, 'li'); if (r === 'est') return X.book.importLichess(); }
+    const v = await menu('Añadir partidas', [['Planilla', 'foto'], ['Manual', 'mano'], ['Importar PGN', 'pgn'], ['Partidas online de mis cuentas', 'on'], ['Estudio de Lichess', 'est']]);
+    if (v === 'foto' || v === 'mano') return X.sheet.open('', v); if (v === 'pgn') return importPgn(); if (v === 'on') return online(); if (v === 'est') return X.book.importLichess();
   };
   async function importPgn() {
     const ta = el('textarea', { rows: 7, placeholder: 'Pega aquí una o varias partidas' }), fi = el('input', { type: 'file', accept: '.pgn,.txt,text/plain,application/x-chess-pgn', hidden: true, onchange: async () => { if (fi.files[0]) ta.value = await fi.files[0].text(); } }), err = el('p', { className: 'err' });
     const t = await sheet('Importar PGN', [ta, el('label', { className: 'btn wd' }, 'Elegir un archivo', fi), err], [['Cancelar', null], ['Seguir', () => { if (ta.value.trim()) return ta.value; err.textContent = 'Pega un PGN o elige un archivo.'; return undefined; }, 'main']]); if (!t) return;
     const gs = I.splitPgn(t); if (gs.length < 2) return X.sheet.open(t, 'pgn');
-    const wd = x => flat(x).split(/[^a-z0-9]+/).filter(z => z.length > 2); let mine = new Set([...wd(own()), ...wd(cfg().liuser || L.account() || ''), ...wd(cfg().ccuser || '')]); const hit = x => wd(x).filter(z => mine.has(z)).length, un = () => gs.filter(g => hit(g.h.White) === hit(g.h.Black)).length;
+    const wd = x => flat(x).split(/[^a-z0-9]+/).filter(z => z.length > 2); let mine = new Set([...wd(own()), ...accs().flatMap(x => wd(x[1]))]); const hit = x => wd(x).filter(z => mine.has(z)).length, un = () => gs.filter(g => hit(g.h.White) === hit(g.h.Black)).length;
     if (un() > gs.length / 2) { const n = new Map(); for (const g of gs) for (const x of [g.h.White, g.h.Black]) if (x) n.set(x, (n.get(x) || 0) + 1); const top = [...n].sort((a, b) => b[1] - a[1]).slice(0, 12), r = await form('¿Quién eres tú?', [{ k: 'n', t: 'Tu nombre en estas partidas', opts: top.map(([x, c]) => [x, `${x} (${c})`]) }], 'Importar'); if (!r) return; mine = new Set(wd(r.n)); }
     const rs = []; let bad = 0; for (const { h, body } of gs) { try { const m = I.mainline(body, h.FEN); if (m.moves.length < 10) { bad++; continue; } const on = /lichess\.org|chess\.com/i.test(h.Site || ''), d = (h.Date || h.UTCDate || '').match(/^(\d{4})\.(\d\d)\.(\d\d)$/), el0 = x => +x || null; rs.push({ id: newId('p-'), source: 'propia', kind: on ? 'online' : 'lenta', played_at: d ? `${d[1]}-${d[2]}-${d[3]}T12:00:00Z` : null, white: h.White || 'Rival', black: h.Black || 'Rival', white_elo: el0(h.WhiteElo), black_elo: el0(h.BlackElo), color: hit(h.Black) > hit(h.White) ? 'b' : 'w', result: /^(1-0|0-1|1\/2-1\/2)$/.test(h.Result || '') ? h.Result : null, tc: h.TimeControl || null, event: h.Event && h.Event !== '?' ? h.Event : null, round: on ? null : I.roundOf(h.Round), opening: h.Opening && h.Opening !== '?' ? h.Opening : null, url: null, fen: h.FEN || null, moves: m.moves.join(' '), clocks: m.clocks, mt: I.withNotes(body, h.FEN) }); } catch { bad++; } }
     try { const n = await pg.importRows(rs, 'sumar'); toast(pg.told(n, pg.dups, bad)); $('gm').textContent = pg.told(n, pg.dups, bad); } catch (e) { console.error(e); toast('No se han podido guardar.'); }
@@ -218,9 +230,9 @@ export function initGames(X) {
   /* Cabecera del visor: resultado, jugadores con Elo y, debajo, si es online, torneo y fecha */
   pg.head = g => { const res = el('b', { className: 'rs r' + mine(g) + (g.result === '1/2-1/2' ? ' ta' : ''), textContent: g.result || '–', title: g.result ? '' : 'Sin resultado: toca para ponerlo' }), l = nameLine(g); l.querySelectorAll(':scope > span:not(.gu)').forEach((x, i) => { if (!(i ? g.black_elo : g.white_elo)) x.append(el('span', { className: 'el no', textContent: ' (Elo)' })); }); const ev = g.kind === 'lenta' ? evName(g) || 'Presencial' : ['Online', g.event, g.tc].filter(Boolean).join(' ') ; return el('span', { className: 'ghd' }, res, l, el('span', { className: 'gmt' }, icon(g), ` ${ev}${g.round ? ' · Ronda ' + g.round : ''} · ${date(g)}`, el('span', { className: 'pen', innerHTML: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 13l.7-3L11 2.7l2.3 2.3L6 12.3z"/></svg>' }))); };
   /* La partida ha cambiado de jugadas o de datos */
-  pg.replaced = (g, d) => { Object.assign(g, d); if (d.analysis !== undefined) g.cps = d.analysis?.e.map(x => x[0]) || null; delete g.analysis; delete g._d; delete g._h; delete g._b; order(); };
+  pg.replaced = (g, d) => { Object.assign(g, d); if (d.analysis !== undefined) g.cps = d.analysis?.e.map(x => x[0]) || null; delete g.analysis; delete g._d; delete g._e; delete g._h; delete g._b; order(); };
   const open = g => X.ana.game(g); pg.nameLine = nameLine; pg.fit = fit; pg.chips = chips; pg.val = val; pg.devLabel = devLabel; pg.tip = tip;
-  pg.about = g => [g.result || 'sin resultado', date(g), g.event, g.tc, g.opening].filter(Boolean).join(' · ');
+  pg.about = g => [g.result || 'sin resultado', date(g), g.event, g.tc, pg.opName(g)].filter(Boolean).join(' · ');
   /* Corregir, analizar de nuevo o borrar: al tocar los nombres. Devuelve lo que hay que hacer después */
   pg.edit = async g => {
     const ph = g.kind === 'lenta', bad = () => { toast('No se ha podido guardar.'); return null; }, I = {}, uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y)), dl = (id, a) => el('datalist', { id }, ...a.map(value => el('option', { value }))), f = (k, t, i, v) => { I[k] = i; i.value = v ?? ''; return el('label', { className: 'fld' }, t, i); }, inp = (type = 'text', list) => { const i = el('input', { type }); if (list) i.setAttribute('list', list); if (type === 'number') { i.min = 0; i.max = 3500; } i.autocomplete = 'off'; return i; };

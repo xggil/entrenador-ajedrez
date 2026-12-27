@@ -1,5 +1,5 @@
 // Gráficas en el tiempo: varios paneles con el mismo eje, detalle al pasar, desplazamiento y ampliación.
-import { el } from './ui.js?v=23';
+import { el } from './ui.js?v=24';
 const NS = 'http://www.w3.org/2000/svg', sv = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); for (const x in a) if (a[x] != null) e.setAttribute(x, a[x]); e.append(...k); return e; };
 const loc = (i, m) => new Date(2000, i, 15).toLocaleDateString('es', { month: m }).replace('.', ''), cap = t => t[0].toUpperCase() + t.slice(1);
 /* Periodos: d día, w semana, m mes, q trimestre, y año. Cada uno se numera seguido, para que los huecos se vean */
@@ -19,7 +19,7 @@ const hover = matchMedia('(hover:hover)').matches;
 export function timeChart({ slots, panels, tip: tipOf, click, V, minW = 46, redo, more }) {
   if (V.a != null && slots.some(s => s.k >= V.a && s.k <= V.b)) slots = slots.filter(s => s.k >= V.a && s.k <= V.b); else V.a = V.b = null;
   const box = el('div', { className: 'pg' }), wrap = el('div', { className: 'pgw' }), tip = el('div', { className: 'pgt', hidden: true }), axis = el('div', { className: 'pga' }), scr = el('div', { className: 'pgx' }); let last = -1;
-  const nice = (lo, hi) => { const r = Math.max(hi - lo, 4), s = [1, 2, 5, 10, 20].find(z => r / z <= 5) || 25; return { a: Math.max(0, Math.floor(lo / s) * s), b: Math.min(100, Math.ceil(hi / s) * s), s }; };
+  const niceN = (lo, hi) => { const r = Math.max(hi - lo, 20), s = [5, 10, 20, 25, 50, 100, 200, 500].find(z => r / z <= 5) || 1000; return { a: Math.floor((lo - r * .08) / s) * s, b: Math.ceil((hi + r * .05) / s) * s, s }; }, nice = (lo, hi) => { const r = Math.max(hi - lo, 4), s = [1, 2, 5, 10, 20].find(z => r / z <= 5) || 25; return { a: Math.max(0, Math.floor(lo / s) * s), b: Math.min(100, Math.ceil(hi / s) * s), s }; };
   function paint() {
     const cw = box.clientWidth || 900, AX = 46, avail = cw - AX, natural = avail / slots.length, sw = Math.min(slots.length < 7 ? 320 : 170, V.fit || V.a != null ? natural : Math.max(minW, natural)), W = Math.max(avail, sw * slots.length), x = i => sw * i + sw / 2, PT = 36, XH = 26, GAP = 22; let y0 = 0; const Q = panels.map(p => { const o = { ...p, y0 }; y0 += p.h + XH + GAP; return o; }), H = y0 - GAP;
     const svg = sv('svg', { width: W, height: H, class: 'pgv', role: 'img', 'aria-label': panels.map(p => p.t).join(', ') }), ax = sv('svg', { width: AX, height: H }), band = sv('rect', { y: 0, height: H, width: sw, class: 'band', x: -999 }), sel = sv('rect', { y: 0, height: H, class: 'zsel', x: -999, width: 0 }), every = Math.max(1, Math.ceil((slots[0]?.lab.length > 4 ? 52 : 40) / sw)), from = (slots.length - 1) % every, big = sw >= 30; svg.append(band); const heads = [];
@@ -27,9 +27,9 @@ export function timeChart({ slots, panels, tip: tipOf, click, V, minW = 46, redo
       const base = p.y0 + p.h, grid = (y, t) => { svg.append(sv('line', { x1: 0, x2: W, y1: y, y2: y, class: 'gd' })); ax.append(sv('text', { x: AX - 8, y: y + 4, class: 'at', 'text-anchor': 'end' }, t)); };
       const hd = el('div', { className: 'phd', style: `top:${p.y0}px` }, el('b', { textContent: p.t }), p.sub && cw > 640 ? el('span', { className: 'soft', textContent: p.sub }) : '', p.leg ? legend(p.leg) : ''); heads.push(hd);
       if (p.line) {
-        const v = slots.map(p.line), av = v.filter(z => z != null), sc = p.full ? { a: 0, b: 100, s: 25 } : nice(Math.min(...(av.length ? av : [80])), Math.max(...(av.length ? av : [100]))), Y = z => p.y0 + PT + (1 - (z - sc.a) / (sc.b - sc.a || 1)) * (p.h - PT); for (let z = sc.a; z <= sc.b + .01; z += sc.s) grid(Y(z), z + ' %');
+        const v = slots.map(p.line), av = v.filter(z => z != null), un2 = p.unit ?? ' %', sc = p.unit === '' ? niceN(Math.min(...(av.length ? av : [0])), Math.max(...(av.length ? av : [100]))) : p.full ? { a: 0, b: 100, s: 25 } : nice(Math.min(...(av.length ? av : [80])), Math.max(...(av.length ? av : [100]))), Y = z => p.y0 + PT + (1 - (z - sc.a) / (sc.b - sc.a || 1)) * (p.h - PT); for (let z = sc.a; z <= sc.b + .01; z += sc.s) grid(Y(z), z + un2);
         let run = []; const flush = () => { if (run.length > 1) svg.append(sv('path', { d: 'M' + run.join('L'), class: 'pl lall', pathLength: 1 })); run = []; }; v.forEach((z, i) => { if (z == null) return flush(); run.push(x(i).toFixed(1) + ',' + Y(z).toFixed(1)); }); flush();
-        v.forEach((z, i) => { if (z == null) return; svg.append(sv('circle', { cx: x(i), cy: Y(z), r: Math.min(4.5, Math.max(1.6, sw / 4)), class: 'pt lall' })); if (big) svg.append(sv('text', { x: x(i), y: Y(z) - 10, class: 'vt', 'text-anchor': 'middle' }, Math.round(z))); });
+        v.forEach((z, i) => { if (z == null) return; svg.append(sv('circle', { cx: x(i), cy: Y(z), r: Math.min(4.5, Math.max(1.6, sw / 4)), class: 'pt lall' })); if (sw >= (un2 ? 30 : 38)) svg.append(sv('text', { x: x(i), y: Y(z) - 10, class: 'vt', 'text-anchor': 'middle' }, Math.round(z))); });
       } else {
         const v = slots.map(p.bars), tot = v.map(L => L.reduce((a, b) => a + b[0], 0)), mx = Math.max(...tot, p.min || .1), st = [.05, .1, .25, .5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(z => mx / z <= 4) || 2000, step = p.int ? Math.max(1, st) : st, top = Math.ceil(mx / step - .0001) * step, Y = z => p.y0 + PT + (1 - z / top) * (p.h - PT), bw = Math.min(54, Math.max(1.5, sw * .7)); for (let z = 0; z <= top + .001; z += step) grid(Y(z), z.toLocaleString('es', { useGrouping: 'always' }));
         v.forEach((L, i) => { if (!tot[i]) return; let b = 0; const g = sv('g', { class: 'bar' }); g.style.transformOrigin = `0 ${base}px`; g.style.animationDelay = Math.min(300, i * 8) + 'ms'; for (const [z, c] of L) { if (!z) continue; const y1 = Y(b), y2 = Y(b + z); g.append(sv('rect', { x: x(i) - bw / 2, y: y2, width: bw, height: Math.max(1, y1 - y2 - (sw > 8 ? 1 : 0)), rx: sw > 14 ? 1.5 : 0, class: 's' + c })); b += z; } svg.append(g); if (big) svg.append(sv('text', { x: x(i), y: Y(b) - 6, class: 'vt', 'text-anchor': 'middle' }, p.fmt(b))); });
@@ -48,7 +48,7 @@ export function timeChart({ slots, panels, tip: tipOf, click, V, minW = 46, redo
 }
 /* Botones de periodo, «Ver todo» y pista */
 export function timeBar({ pers, per, set, V, redo, long }) {
-  const seg = el('div', { className: 'seg pgs', role: 'group', ariaLabel: 'Agrupar por' }, ...pers.map(k => { const b = el('button', { textContent: PER[k].t, onclick: () => { V.a = V.b = null; V.fit = false; set(k); } }); b.setAttribute('aria-pressed', k === per); return b; }));
+  const seg = !pers.length ? '' : el('div', { className: 'seg pgs', role: 'group', ariaLabel: 'Agrupar por' }, ...pers.map(k => { const b = el('button', { textContent: PER[k].t, onclick: () => { V.a = V.b = null; V.fit = false; set(k); } }); b.setAttribute('aria-pressed', k === per); return b; }));
   const zoomed = V.a != null, b = long || zoomed || V.fit ? el('button', { className: 'fc', textContent: zoomed || !V.fit ? 'Ver todo' : 'Ver lo reciente', onclick: () => { const f = zoomed ? true : !V.fit; V.a = V.b = null; V.fit = f; redo(); } }) : '';
   return el('div', { className: 'pgb' }, seg, b, el('span', { className: 'soft', textContent: hover ? 'Pasa por encima para ver el detalle y arrastra para ampliar.' : 'Toca un periodo para ver el detalle.' }));
 }
