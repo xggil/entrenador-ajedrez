@@ -1,6 +1,6 @@
 // Nombre de la apertura por las posiciones de la partida, con un árbol fijo. Da igual de qué web venga.
-import RAW from './arbol.js?v=26';
-import { keysOf, lineEnds } from './core.js?v=26';
+import RAW from './arbol.js?v=27';
+import { keysOf, lineEnds } from './core.js?v=27';
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const short = k => { const [a, b] = k.split('_').map(x => parseInt(x, 36)); let x = a * 65536 + (b & 65535), o = ''; for (let i = 0; i < 8; i++) { o = A[x % 64] + o; x = Math.floor(x / 64); } return o; };
 /* Identificador corto y estable de cada rama, a partir de su nombre */
@@ -17,7 +17,7 @@ export const named = k => { init(); return POS.get(short(k)); };
 export function openingOf(moves, fen) { init(); let n = null; if (fen) return NONE; for (const k of keysOf(null, moves.slice(0, 40))) n = POS.get(short(k)) || n; return n || NONE; }
 /* Rama de un capítulo: donde caen más líneas suyas. Devuelve también las demás */
 export function openingOfTree(root, side, fen) {
-  init(); if (fen) return { n: NONE, all: [] }; const M = new Map(), E = lineEnds(root, side); for (const e of E.length ? E : [root]) { let n = null; for (let a = e; a; a = a.p) if ((n = POS.get(short(a.k)))) break; if (n) M.set(n, (M.get(n) || 0) + 1); }
+  init(); if (fen) return { n: NONE, all: [] }; const M = new Map(), E = lineEnds(root, side); for (const e of E.length ? E : [root]) { let n = null; for (let a = e; a; a = a.p) if (a.ply <= 40 && (n = POS.get(short(a.k)))) break; if (n) M.set(n, (M.get(n) || 0) + 1); }
   /* si la rama más repetida es una variante, gana dentro de la familia con más líneas */
   const F = new Map(); for (const [n, c] of M) F.set(n.fid, (F.get(n.fid) || 0) + c); const all = [...M].sort((a, b) => F.get(b[0].fid) - F.get(a[0].fid) || b[1] - a[1]); return { n: all[0]?.[0] || NONE, all };
 }

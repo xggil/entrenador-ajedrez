@@ -55,6 +55,7 @@ Apertura del alfil|Philidor|4PS_urv7oXhFCi-q
 Apertura del alfil|Pratt|9chbdIhp
 Apertura del alfil|Viena Hybrid|b3437hDJaKmBt8qcdxvLG-SPlmnHhfYaCkYeqFuY12jgZHCyeMg0C_Dwxn2hjMA6u7x0dS9i-5Nb1QWFRSbOUjVPZ7yC-KgHWgiEtEsTUX2-fdlzQ85MgYldp_Jz7UYIjToEng8-gun7jhtB
 Apertura del centro||aDPW4G8Mui8gTfTC2FEgO9W0
+Apertura del centro|Ataque Paulsen|JHn2WhN7
 Apertura del centro|Berger|ZfUM6ocqyYkAhEzv
 Apertura del centro|Charousek|002qAnM5
 Apertura del centro|Gambito Halasz-McDonnell|RH75Fng2bJEb1qtk
@@ -66,7 +67,6 @@ Apertura del centro|Kieseritzky|GyVgRQomNVnZzlGBfyaCNU3uxPYy8yrl
 Apertura del centro|Kupreichik|YWPQUhgd
 Apertura del centro|L'Hermet|wKOdXHWB
 Apertura del centro|Normal|KRX6Lzvb
-Apertura del centro|Paulsen Attack|JHn2WhN7
 Ataque Amsterdam||cc8jHuHL
 Ataque Bongcloud||dpmndKUx
 Ataque indio de rey||9wfkdeyTtosexXjCPzaTG47tDAVsv3HL5t_it3eTkVzwOdCOHqrYzuHEApIfW693dHwf-IeXJbHEp7fbSlZWTy6dHl1UmK0YoD8QONM5aLNUO4X4AWjEyqjeTqLCldITNrcNtCDQ-UEYmgIP931YDm73oQsqH1QQH2luvyox
@@ -446,8 +446,7 @@ Gambito Benko|Rehusado: Seudo-Sämisch|3LN0nKZm
 Gambito Benko|Rehusado: Sosonko|gjx_5rKR
 Gambito Benko|Rehusado: Tranquila|LfjkONUe
 Gambito Benko|Seudobenko|QeBnZTBe_1Xy4gCUAZW00DwSYBJqQv6a
-Gambito Benko|Sistema Zaitsev|pha1R1BhaBo1nBStQg2ot-EX4jgghE6W
-Gambito Benko|Zaitsev|PxIINgwk6TYZWTF6zzZr8VDBAqYOeu8wwdJOBDCi8QbPGk-7
+Gambito Benko|Sistema Zaitsev|pha1R1BhaBo1nBStQg2ot-EX4jgghE6WPxIINgwk6TYZWTF6zzZr8VDBAqYOeu8wwdJOBDCi8QbPGk-7
 Gambito Blackmar-Diemer||tJfGYAmdUgA86jNqI5buZ4NME4zGWqc7VJbqxXTB5hIJ8yZq7UlwXsgl
 Gambito Blackmar-Diemer|Aceptado|Z23x8J5WnfsMhZHt51RjmhfM
 Gambito Blackmar-Diemer|Aceptado: Bogoljubow|Xov5AasoNpYcmjR0DOP8GbPBKWMZZZfjMPnKH02zdm-uXKrwtsxg1QSb
@@ -515,10 +514,9 @@ Gambito de dama rehusado||BCU7ljcDSBXmWEpn4yhch5K84qk9iRqqT7rlUZxKjM6lL0PYhg4dVt
 Gambito de dama rehusado|Alapin|QnBV3Lhf
 Gambito de dama rehusado|Alekhine|-LjcnFTL
 Gambito de dama rehusado|Anti-Tartakower|_TZuilS4cIFCtrtE_RP_dBsbBt-0eWTN
-Gambito de dama rehusado|Ataque austriaco|gZuKic1X
 Gambito de dama rehusado|Ataque Harrwitz|EWdjiPuZGp9n9XLKo64uLKLBrvR-LGeNHwR0kGgzDS0INTnGkpg1Jm5gxmFwyB8txl6Ebc5O12l2YsCCCwdWouXbD5SpTyPGnKue7JiaHJ75PdJZOpaiFVenOCrurjnifAR7bScV
 Gambito de dama rehusado|Ataque Pillsbury|Kdf1cYud
-Gambito de dama rehusado|Austriaca|KlmCHWykemaJpRNqjJml5UBofvV2SNV3uRLJ28z4xFWZkHDiO-pzFYc7
+Gambito de dama rehusado|Austriaca|gZuKic1XKlmCHWykemaJpRNqjJml5UBofvV2SNV3uRLJ28z4xFWZkHDiO-pzFYc7
 Gambito de dama rehusado|Báltica|dI2bNZNdfDD0t8XAxKEpBRi8UFSbWIxYVhQ95hedKj7IFU6ObYMFvy5fI2ryE6z2SeM1irSuvYl4TKx1TCrciuG3ABoBRJzTv0S0yRpS83RpB2c2w25BOkNBguK7itcQ2VCgVrVrXqlSZEEATHoxWihY
 Gambito de dama rehusado|Barmen|Ge3rSoSCMQm8F4Va
 Gambito de dama rehusado|Been-Koomen|qUoY2ZEsW1iBku_S
@@ -554,7 +552,7 @@ Gambito de dama rehusado|Viena|Y-7K9NFXuo7mQFN0
 Gambito de dama rehusado|Westfaliana|bIBd6HEo
 Gambito de rey aceptado||TgVFsMnPrg-8t6swsMUDgvVJc7FD_Crb4IuZnuXC
 Gambito de rey aceptado|Abbazia|qEOIjgesQrCuRqFB7ZNN6duNWnCX5guRNVIP4JESCliW_2_H4jzTdRvDmFmgsyPb
-Gambito de rey aceptado|Allgaier|0gXfbNwqicY4M78dtEz5HZpKmsqST1V3JXxg1Y1g
+Gambito de rey aceptado|Allgaier|0gXfbNwqicY4M78dtEz5HZpKmsqST1V3JXxg1Y1g20Zo_8EmWAa9LPMcqGCsquQyvPMSXmsu
 Gambito de rey aceptado|Becker|S8_7CpxQ
 Gambito de rey aceptado|Bonsch-Osmolovsky|UMWFdtSb
 Gambito de rey aceptado|Contragambito Gianutio|iaGXzxJY
@@ -564,7 +562,6 @@ Gambito de rey aceptado|Cunningham|pfe4yiJjfxWJuYs26hWOA9izrgQZgapd74jjMT4M7GcjQ
 Gambito de rey aceptado|Dodo|cE-B23vZ
 Gambito de rey aceptado|Eisenberg|-CUqU8NE
 Gambito de rey aceptado|Fischer|k7u6-0gkgFJaHw5THnQFyUU92cThAFRLKaLwhkNlEPWuEZoY
-Gambito de rey aceptado|Gambito Allgaier|20Zo_8EmWAa9LPMcqGCsquQyvPMSXmsu
 Gambito de rey aceptado|Gambito Australian|3Se5224i
 Gambito de rey aceptado|Gambito Basman|toRdF_24
 Gambito de rey aceptado|Gambito Blachly|kj4P-MZv
@@ -577,7 +574,6 @@ Gambito de rey aceptado|Gambito Gaga|PX0WTz4jx-NsH8TX
 Gambito de rey aceptado|Gambito Ghulam-Kassim|qvmPDu7yokEnfYyq
 Gambito de rey aceptado|Gambito Greco|e36A9dLFtlf0Xr9M
 Gambito de rey aceptado|Gambito Hanstein|arazcfhACNu4_Sd1
-Gambito de rey aceptado|Gambito Kieseritzky|fx979N3-JV70usHbScJc0ylnPpOBREmvhIrLOULuXRjix61udfnffByp8YIXY9yxWB5v2FMVi-K4Nfgfgd89xuF4BbAU61vf7CWhlhLnqs9Zv1LpJYh2Az2I6XuWclF4v3ZoJR9mdOzav1XAWVhbgmnefgp-N5SX6LL6zcTuID6-zpIvYUpZ7-kO
 Gambito de rey aceptado|Gambito Kotov|M-9F9Eq0
 Gambito de rey aceptado|Gambito Lolli|A0T5WaPqT7rpOnO6ng8oaPbUf6DBB1fN
 Gambito de rey aceptado|Gambito Mason-Keres|nhWUio9Hsn_3EMR4
@@ -597,7 +593,7 @@ Gambito de rey aceptado|Gambito Sörensen|CMFNIV0u
 Gambito de rey aceptado|Gambito Stamma|Y8jAHyCh
 Gambito de rey aceptado|Gambito Tartakower|kx7Njbdja-7iwrME
 Gambito de rey aceptado|Gambito Villemson|FBb2yqBx
-Gambito de rey aceptado|Kieseritzky|4R5PArA_t5M_94s_mzywGr_6q8oSpW6y
+Gambito de rey aceptado|Kieseritzky|fx979N3-JV70usHbScJc0ylnPpOBREmvhIrLOULuXRjix61udfnffByp8YIXY9yxWB5v2FMVi-K4Nfgfgd89xuF4BbAU61vf7CWhlhLnqs9Zv1LpJYh2Az2I6XuWclF4v3ZoJR9mdOzav1XAWVhbgmnefgp-N5SX6LL6zcTuID6-zpIvYUpZ7-kO4R5PArA_t5M_94s_mzywGr_6q8oSpW6y
 Gambito de rey aceptado|MacLeod|_kEmq7u7
 Gambito de rey aceptado|Moderna|Z51YQbX16c9yPpP9PMnSzOC5
 Gambito de rey aceptado|Schallopp|LPcGeeDzX8OMGdxJ
@@ -614,8 +610,7 @@ Gambito de rey rehusado|Contragambito Zilbermints Doble|aAU3GKh0
 Gambito de rey rehusado|Gambito Hobbs-Zilbermints|Y9kn9GMt
 Gambito de rey rehusado|Gambito Soller-Zilbermints|aVoMNlaY
 Gambito de rey rehusado|Gambito Zilbermints Doble|OEutBLj_
-Gambito de rey rehusado|Keene|zurwJX5S
-Gambito de rey rehusado|Keene's|Ym8mKoLw8R2M0hfj
+Gambito de rey rehusado|Keene|zurwJX5SYm8mKoLw8R2M0hfj
 Gambito de rey rehusado|Mafia|YHn8O5Jo
 Gambito de rey rehusado|Miles|-pG0qr--GHu20eGlloCqxmsqP0vJolDI
 Gambito de rey rehusado|Norwalde|7iA2iOgRJfkjEe0tAV1xDMWo
@@ -855,11 +850,10 @@ Mikenas|Cannstatter|SMnzjPTY
 Mikenas|Gambito Pozarek|cZQcEkm1
 Mikenas|Lithuanian|0Yd2fwA3
 Moderna||762ALUSxrBZJwd1WvbeyDn9v0n7aOPs5LNnAU5sjtxwFhUqwYswnzsWnis9fkPU4obhnsBo1j8TeO0GSUtYP8-HQfKq2eLp3fGx4KAUTb2IJvwLEdqTBisCKhLZYwb50F4yCo3Ftja2aM1sYc23cAWeeWH24eNQPOpInZ0ULIZhrI9Lt31gtEe5rNzwJFoJoyfxPJL7uB674c3QusE0ifKQy-W6-QUioPjLO3y2swPKI7REqEQqaRiSr78rcdBgtpbWHjwRCcqHoS-cPeTyUQlUs
-Moderna|Anti-Modern|-bPUY3kz
+Moderna|Antimoderna|-bPUY3kz
 Moderna|Ataque de los tres peones|TlEDFVa7
 Moderna|Ataque del alfil|mAGBw-dWI9ExBYBdeuf4io9z
 Moderna|Ataque seudoaustriaco|gIttGk5KN2i3FZ5W9Bz3a0HEE7G3eIFT
-Moderna|Averbakh|v1FQOBgQ
 Moderna|Beefeater|xWvPZ8XQ
 Moderna|Dos caballos|39D0STxaaDMuRuxGqikE-XTKTn-KGjhJk-Aph0E-
 Moderna|Dunworthy|qYoqeO8I
@@ -878,7 +872,7 @@ Moderna|Pterodáctilo|c1wPzrHE4Fu9iA8MOELt6xvkZZ8xor3duYxCSPr3jrgvM8SJ7TNdqXcLIZ
 Moderna|Randspringer|oM9amYszY7sa51Sh
 Moderna|Robatsch|rr2R6dRi
 Moderna|Semi-Averbakh|Kpm-l6qdI-kzpm_62bqKeZVh4DgErk8v
-Moderna|Sistema Averbakh|RBUxn-3J8_brkD3Vf7KOlT-BMIKr7uJHkleFl0oPkpFLx_VrcYvUJlQ60abrYimlKeMlkmvLUSPF6ZWdsjlaCDTMjygrMiifspZSjYimnYR6h15wpw-ufkyYZHvuAJMKkjIJx7ahDh3Q6hsjammIFLZuqR3Iamn8
+Moderna|Sistema Averbakh|v1FQOBgQRBUxn-3J8_brkD3Vf7KOlT-BMIKr7uJHkleFl0oPkpFLx_VrcYvUJlQ60abrYimlKeMlkmvLUSPF6ZWdsjlaCDTMjygrMiifspZSjYimnYR6h15wpw-ufkyYZHvuAJMKkjIJx7ahDh3Q6hsjammIFLZuqR3Iamn8
 Moderna|Sistema Geller|A4bIk864
 Nimzo-Larsen||EULFKHVLk7p_5j6I
 Nimzo-Larsen|Ataque Graz|ATpqHFU2
@@ -1048,8 +1042,7 @@ Philidor|Gambito Morphy|r5p9jCrP
 Philidor|Gambito Philidor|oBkfBQ1J
 Philidor|Hanham|tp1PTS1Jp03aXjev9WOKGZ8bexvmhMVNCDfyEcB0fh6g76pwBx9EZlJR_OIUtjEmSwHOueE6cr9xoVCH
 Philidor|Larsen|lL7QKTsz
-Philidor|León|B6sIRSe20j1ptuU7ThKwm0i5mFAEk-9_U3bdsnqXXKnTUPYJ0em8TYBw0S9yHT8UG0Rf_22kvnSS3ptS
-Philidor|Lion|xwudwJ1vVly-EpGY7egeF7Bct8gBh2TL3S7BW0ESOxc2VnnASZ8nJo5dcX_HLnTY-5rGmKngjXTGO4EARfiCONfBBgnszbRr_kwiPfYF2k8gkVHCCeYI52SqbnUKWkj02ZbQVZjoLuc2r00gwR0x9c5gclEtS2YknasqEeVkKkgPCAJ2p9SxqDMrNmzXDxuo
+Philidor|León|B6sIRSe20j1ptuU7ThKwm0i5mFAEk-9_U3bdsnqXXKnTUPYJ0em8TYBw0S9yHT8UG0Rf_22kvnSS3ptSxwudwJ1vVly-EpGY7egeF7Bct8gBh2TL3S7BW0ESOxc2VnnASZ8nJo5dcX_HLnTY-5rGmKngjXTGO4EARfiCONfBBgnszbRr_kwiPfYF2k8gkVHCCeYI52SqbnUKWkj02ZbQVZjoLuc2r00gwR0x9c5gclEtS2YknasqEeVkKkgPCAJ2p9SxqDMrNmzXDxuo
 Philidor|Nimzowitsch|FAsqHBhJV_pE6XvjXnRx5wQmnCc1G7u6_mY8UvRH17QlWpC7WBWgw6siJBECITw-CLFwCZIb
 Philidor|Steinitz|gSGRzhti
 Pirc||-qhup_8NQLEk2vRMAT3eamAdiPhszPiOadrEX2oeohnrD_EM91L-1SRQyrJGmtt6iz68Kk8rOdwu2SCfeFDUabTOSEr8VJC5RT8QZHMfd2fRlfIUoSVlnVXSaruffJ6AvkvZjnf7dwvPuUZdzrhLDk7wDcwLcJFi2BwpOx51NFA93Mjg9uCY4VTOTz8CeugqdqM01rGoMSf2V0Rq52VCX-OsLcih7Q54tekd9uTdYDk_vWvKBLwJyfra0WwrgnXNs1_TxirGBMsCq0qYsyjYpJqEDm6-TbokhyuT3OzxUvuxl2Pm
@@ -1108,13 +1101,12 @@ Réti|Ataque India antigua|MH5MWvoFcfK26m5U
 Réti|Ataque Myers polaco|nLxNLxEY
 Réti|Avance|0hnG7IQ-74yfg5nu5_BUoKPyIAtfp_rADnfmLKFnszGFxTXZTJ4oDMh8QWtsFBEtbxfVn0qKRYgpHbsThk1lcgsB-LT2j63JlMHyJBxe0lG2dt40vbYknkdywfAmCMJJeC-8k36txf7RErSm
 Réti|Basman|CasXdsR0
-Réti|Black Mustang|vCXK1-Of
-Réti|Blumenfeld Gambit invertida|HZ4GyOcQ
 Réti|Doble fianchetto|hd8krbrH
 Réti|Drunken Cavalry|x00ZvBSb
 Réti|Fianchetto de dama|FWCLDPrJ
 Réti|Flanco de rey|tdDHbGWN
 Réti|Flanco de rey Fianchetto|lsCKLpBiBbIg1gVx0GICnYpmacckfbTm
+Réti|Gambito Blumenfeld invertido|HZ4GyOcQ
 Réti|Gambito Herrstrom|CR9iHU09
 Réti|Gambito Lemberger|hpCSW4hI
 Réti|Gambito Lisitsyn|I8YD7XrjUJ7wpKMAjDrgJMWRG_SunPYG2DHi80YUOL63DBFMFmbe89E8WnhULGJX
@@ -1134,6 +1126,7 @@ Réti|Invitación Eslava|mPzKuvya
 Réti|Invitación Pirc|0d9WhxAA
 Réti|Invitación Siciliana|AWOpPnchkhEDxuIyqG6YfzR9u2A8s7b0K86ZXV7WR7ud9u9BauMDNF55f2T7U0mt1ut5ve1jPugB4938aafFP0W021dewwRWASvZpC0ruI7_RBOr_Eo83fF-
 Réti|Mexicana invertida|FeOcAMmmVG9msF33
+Réti|Mustang negro|vCXK1-Of
 Réti|Penguin|u6eLQVzr
 Réti|Polaca|lM-gc0uN
 Réti|Potato|feBpaL6N
@@ -1336,12 +1329,11 @@ Vienesa|Falkbeer|o7xOENRrtju2d8O_
 Vienesa|Frankenstein-Dracula|t4Ir23NzT5aOBjLJatxpSEBMdz2eZJdo5AdEBlhxmRjkh7VCHDQoZPVSc3dy3ICvpCYX8TUqWowli8NzTLYLmuXV
 Vienesa|Gambito Adams'|Xh4Oe1Mw
 Vienesa|Gambito Fyfe|yxMkv4Ri
-Vienesa|Gambito Hamppe-Muzio|DaJzjHD8
+Vienesa|Gambito Hamppe-Muzio|DaJzjHD8UpSFHDNh
 Vienesa|Gambito Omaha|gN8rv9E-
 Vienesa|Gambito Pierce|yXjeUCYX
 Vienesa|Gambito Viena|7SW37yKhBtdKlckNeGaaoCpIhqbckhbO-yZPcxhy61rBpIuyzlsOlp_MUkI2Q_U2N2P5GC3KtzYElUsfBZDHXxcTP-9c5sFcwS8a1P3aGe8uTqDnNQn4bgALP5OXPXnpkojKMoyM0KdtBqw7GWYAkG48NXUztbi-ztiRHDK8dlKhNOp2IPLL0q9q67NcFMHNDS9O6EBe6Ft8Pv53JZwAlnXmuycZyp62Wy3gzfxJwVPRD0VvAieRcZr935luOhsWhR5XS54f219peyVoGCspBfr6D50q4BrDAe3hMDi0ixHzZzXjyCyMpvqz0SelHrpofQLnnYBP2W6S-dKFQADL8Gpw19O4pHJnv0MmOKdU5Wh7ViVvb1mIjKqt4rLyhnmD
 Vienesa|Hamppe-Meitner|N9z_etPe
-Vienesa|Hamppe-Muzio|UpSFHDNh
 Vienesa|Heyde|KJGAT4fN
 Vienesa|Max Lange|cQpuwo8jO3U1OZNMr5hZAoYAuh-hZZHUcdhkblbp
 Vienesa|Mengarini|MjrYyXU3

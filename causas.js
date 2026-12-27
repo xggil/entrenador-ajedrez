@@ -1,6 +1,6 @@
 // Explica la causa de un error comparando la partida con la mejor línea. Solo dice lo que se comprueba en el tablero.
-import { Chess } from './chess.js?v=26';
-import { say } from './core.js?v=26';
+import { Chess } from './chess.js?v=27';
+import { say } from './core.js?v=27';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, NOM = { p: 'peón', n: 'caballo', b: 'alfil', r: 'torre', q: 'dama', k: 'rey' }, ART = { p: 'el', n: 'el', b: 'el', r: 'la', q: 'la', k: 'el' };
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }), F = 'abcdefgh', other = c => c === 'w' ? 'b' : 'w', the = t => ART[t] + ' ' + NOM[t];
 const list = c => c.board().flat().filter(Boolean), count = (c, col) => { const o = { p: 0, n: 0, b: 0, r: 0, q: 0 }; for (const p of list(c)) if (p.color === col && p.type !== 'k') o[p.type]++; return o; };
@@ -70,3 +70,24 @@ export function explain({ fen, u, best, ref, a, b, missed }) {
 }
 function passed(c, sq, col) { if (!sq || c.get(sq)?.type !== 'p') return false; const i = F.indexOf(sq[0]), r = +sq[1]; return !list(c).some(p => p.type === 'p' && p.color !== col && Math.abs(F.indexOf(p.square[0]) - i) <= 1 && (col === 'w' ? +p.square[1] > r : +p.square[1] < r)); }
 function pinned(c, p, col) { const k = list(c).find(x => x.color === col && x.type === 'k').square, t = new Chess(c.fen()); t.remove(p.square); return attackers(t, k, col === 'w' ? 'b' : 'w').length > attackers(c, k, col === 'w' ? 'b' : 'w').length; }
+/* Por qué la mejor jugada es mejor, en una frase o dos que se comprueban en el tablero */
+export function better({ fen, u, best, ref, a, b }) {
+  if (!best?.length) return ''; const c0 = new Chess(fen), me = c0.turn(), op = other(me), s = me === 'w' ? 1 : -1, A = a * s, B = b * s, c1 = new Chess(fen), m = c1.move(mv(best[0])), k = new Chess(fen), mu = k.move(mv(u)), n = say(m.san).replace(/[+#]$/, ''), out = [];
+  const G = follow(fen, best, me), R = follow(k.fen(), ref, me), lost = -(R.d + (mu.captured ? VAL[mu.captured] : 0));
+  if (A > 9000) return `${n} da mate en ${10000 - Math.abs(a)}.`; if (B < -9000 && A > -9000) out.push(`${n} evita el mate.`);
+  if (!out.length && G.d >= 1 && A > B + 60) out.push(`${n} gana ${name(G.won, G.lost, G.d)}.`); else if (!out.length && lost >= 1 && G.d > -1 && A - B >= 60) out.push(`Con ${n} no pierdes material.`);
+  if (/^O-O/.test(m.san)) out.push(`${m.san === 'O-O' ? 'El enroque' : 'El enroque largo'} pone tu rey a salvo y activa la torre.`);
+  else if (!out.length) {
+    const T = list(c1).filter(p => p.color === op && p.type !== 'k' && attackers(c1, p.square, me).includes(m.to) && !attackers(c0, p.square, me).includes(m.from)).filter(p => VAL[p.type] > VAL[m.piece] || !attackers(c1, p.square, op).length).sort((x, y) => VAL[y.type] - VAL[x.type]), home = me === 'w' ? '1' : '8';
+    if (T.length > 1) out.push(`${n} ataca a la vez ${the(T[0].type)} de ${T[0].square} y ${the(T[1].type)} de ${T[1].square}.`); else if (T.length) out.push(`${n} ataca ${the(T[0].type)} de ${T[0].square}${VAL[T[0].type] > VAL[m.piece] ? '' : ', que está sin defensa'}.`.replace('ataca el ', 'ataca al ').replace('ataca la ', 'ataca la '));
+    else if (attackers(c0, m.from, op).length && !attackers(c1, m.to, op).length && m.piece !== 'p' && m.piece !== 'k') out.push(`${n} quita ${the(m.piece)} del ataque${m.captured ? ' y captura' : ''}.`);
+    else if ('nb'.includes(m.piece) && m.from[1] === home && m.to[1] !== home) out.push(`${n} desarrolla una pieza.`);
+    else if (m.piece === 'r') { const f = list(c1).filter(p => p.type === 'p' && p.square[0] === m.to[0]), own = f.some(p => p.color === me); if (m.from[0] !== m.to[0] && !f.length) out.push(`${n} lleva la torre a la columna abierta.`); else if (m.from[0] !== m.to[0] && !own) out.push(`${n} pone la torre en una columna semiabierta.`); else if (m.to[1] === (me === 'w' ? '7' : '2')) out.push(`${n} mete la torre en su segunda línea.`); }
+    else if (m.piece === 'p' && 'de'.includes(m.to[0]) && 'cdef'.includes(m.from[0]) && '45'.includes(m.to[1])) out.push(`${n} gana espacio en el centro${m.captured ? ' y abre la posición' : ''}.`);
+    else if (m.piece === 'p' && passed(c1, m.to, me)) out.push(`${n} avanza tu peón pasado.`);
+    else if (m.captured && G.d > -1) out.push(`${n} cambia piezas cuando te conviene.`);
+    else if (m.piece === 'k' && c0.board().flat().filter(p => p && 'nbrq'.includes(p.type)).length <= 6) out.push(`${n} activa el rey en el final.`);
+  }
+  const z = v => v >= 180 ? 'sigues ganando' : v >= 80 ? 'conservas la ventaja' : v > 30 ? 'mantienes ligera ventaja' : v >= -30 ? 'mantienes la igualdad' : v > -80 ? 'quedas solo algo peor' : v > -180 ? 'aguantas mejor' : ''; const t = z(A); if (t && !out.some(x => /gana |mate/.test(x)) || !out.length && t) out.push(out.length ? t[0].toUpperCase() + t.slice(1) + '.' : `Con ${n} ${t}.`);
+  return out.join(' ');
+}

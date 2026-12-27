@@ -1,8 +1,9 @@
 // Análisis de una partida: signos, etiquetas de los errores y ejercicios que salen de ellos.
-import { Chess } from './chess.js?v=26';
-import { START } from './core.js?v=26';
-import { evaluate } from './engine.js?v=26';
-import { typeAll } from './errores.js?v=26';
+import { Chess } from './chess.js?v=27';
+import { START } from './core.js?v=27';
+import { evaluate } from './engine.js?v=27';
+import { typeAll } from './errores.js?v=27';
+import { calm } from './ficha.js?v=27';
 export const win = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
 const mv = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 export const SIGN = { 4: '??', 2: '?', 6: '?!', 1: '!', 7: '□' };
@@ -51,10 +52,11 @@ export async function analyse(g, stop, progress) {
   if (P.end.isGameOver()) { jobs.pop(); e[P.fens.length - 1] = [P.end.isCheckmate() ? (P.end.turn() === 'w' ? -10000 : 10000) : 0, '', null]; }
   await evaluate(jobs, depth, (k, r, n) => { e[k] = [r.cp, r.best, r.cp2 ?? null]; pv[k] = r.pv; progress?.(n / jobs.length); }, stop);
   if (stop()) return null;
-  const { summary, errors } = summarize(g, e, P), keep = {}; for (const x of errors) keep[x.p] = pv[x.p]?.slice(0, 8).join(' '), keep[x.p + 1] = pv[x.p + 1]?.slice(0, 8).join(' ');
-  signs(e, P.info).forEach((s, i) => { if ([2, 4, 6].includes(s.g)) keep[i + 1] ||= pv[i + 1]?.slice(0, 8).join(' '); if ([2, 4, 6].includes(s.g) && !keep[i]) keep[i] = pv[i]?.slice(0, 8).join(' '); });
+  /* De los errores tuyos, la línea entera hasta que la posición queda en calma; del resto, ocho medias jugadas */
+  const { summary, errors } = summarize(g, e, P), keep = {}, full = i => calm(P.fens[i], pv[i] || []).join(' '); for (const x of errors) keep[x.p] = full(x.p), keep[x.p + 1] = full(x.p + 1);
+  signs(e, P.info).forEach((s, i) => { if ([2, 4, 6].includes(s.g)) { keep[i + 1] ||= pv[i + 1]?.slice(0, 8).join(' '); keep[i] ||= pv[i]?.slice(0, 8).join(' '); } });
   typeAll(g, P, errors, e, keep, g.errors); const exercises = await makeExercises(g, P, e, errors, depth, stop); if (stop()) return null;
-  return { summary, errors, analysis: { depth, e, pv: keep }, exercises };
+  return { summary, errors, analysis: { depth, e, pv: keep, lg: 1 }, exercises };
 }
 
 const PH = ['apertura', 'medio juego', 'final'];
@@ -85,4 +87,11 @@ async function solve(fen, first, depth, stop) {
     const rep = await ask(); if (!rep?.[1]) break; c.move(mv(rep[1])); if (c.isGameOver()) break; const nx = await ask(); if (!nx) break; sol.push(rep[1]); cur = nx;
   }
   if (sol.length % 2 === 0) sol.pop(); return sol.length ? sol : null;
+}
+
+/* Partidas analizadas antes: alarga las líneas de tus errores. Devuelve true si ha cambiado algo */
+export async function longer(g, a, stop, P = positions(g)) {
+  if (a.lg || !g.errors) return false; const ks = [...new Set(g.errors.filter(x => !x.q).flatMap(x => [x.p, x.p + 1]))].filter(k => P.fens[k] && a.e[k]?.[1]), jobs = ks.map(k => ({ k, fen: P.fens[k], pv: 1 })), pv = { ...a.pv };
+  await evaluate(jobs, g.kind === 'lenta' ? 18 : 15, (k, r) => { const old = pv[k] || '', first = a.e[k][1], L = r.pv[0] === first ? r.pv : null; if (L && L.length > old.split(' ').length) pv[k] = calm(P.fens[k], L).join(' '); }, stop); if (stop()) return false;
+  a.pv = pv; a.lg = 1; return true;
 }

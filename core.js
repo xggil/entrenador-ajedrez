@@ -1,5 +1,5 @@
 // Núcleo compartido: convierte PGN de Lichess a un formato compacto, monta el árbol y saca las preguntas.
-import { Chess } from './chess.js?v=26';
+import { Chess } from './chess.js?v=27';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BAD = new Set([2, 4, 6]); // ?, ??, ?!
@@ -270,6 +270,8 @@ export function holes(root, side, ev, maxPly) {
   }
   return out.sort((a, b) => b.gain - a.gain);
 }
+/* Signo de la valoración, siempre desde blancas */
+export const evSign = cp => { const a = Math.abs(cp); return a <= 30 ? '=' : a <= 80 ? (cp > 0 ? '⩲' : '⩱') : a <= 180 ? (cp > 0 ? '±' : '∓') : cp > 0 ? '+−' : '−+'; };
 export function evalText(cp) {
   if (cp == null) return '–';
   if (Math.abs(cp) > 9000) return (cp > 0 ? '+' : '−') + 'mate en ' + (10000 - Math.abs(cp));

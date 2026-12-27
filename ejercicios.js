@@ -1,12 +1,14 @@
 // Errores y Táctica. Los errores salen de tus partidas; los problemas, de tus partidas, de internet o de Claude.
-import { Chess } from './chess.js?v=26';
-import { evaluate } from './engine.js?v=26';
-import { win } from './analiza.js?v=26';
-import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=26';
-import { sheet, form, menu, toast } from './ui.js?v=26';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=26';
-import { okko } from './graficos.js?v=26';
-import { loadBank } from './banco.js?v=26';
+import { Chess } from './chess.js?v=27';
+import { evaluate } from './engine.js?v=27';
+import { win } from './analiza.js?v=27';
+import { say, seq, plyOf, evalText, grade, weakness, mv } from './core.js?v=27';
+import { sheet, form, menu, toast } from './ui.js?v=27';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=27';
+import { okko } from './graficos.js?v=27';
+import { loadBank } from './banco.js?v=27';
+import { positions } from './analiza.js?v=27';
+import { errData, errBlocks, delta } from './ficha.js?v=27';
 /* Temas: los mismos nombres que los tipos de error de Táctica. Cada uno junta sus motivos de Lichess */
 const TH = {
   sin: ['Sin defensa', 'hangingPiece capturingDefender'], dob: ['Ataque doble', 'fork'], cla: ['Clavada', 'pin skewer xRayAttack'], des: ['Descubierta', 'discoveredAttack discoveredCheck doubleCheck'], atr: ['Atrapada', 'trappedPiece'], dev: ['Desviación', 'deflection attraction interference clearance'], int: ['Intermedia', 'intermezzo'], mat: ['Mate', 'mate mateIn1 mateIn2 mateIn3 mateIn4 mateIn5 backRankMate smotheredMate'],
@@ -37,15 +39,15 @@ export function initExercises(X) {
   }
 
   /* ---- táctica ---- */
-  let TC = null; const tac = () => { const key = list.length + ':' + bank.length + ':' + (c0().tdel?.length || 0); if (TC?.key === key && TC.l === list) return TC.L; const own = list.filter(x => x.kind === 'tactica'), ids = new Set([...own.map(x => x.id), ...(c0().tdel || [])]); TC = { key, l: list, L: [...own, ...bank.filter(x => !ids.has(x.id))] }; return TC.L; }, mine = x => !!x.game_id;
+  let TC = null; const tac = () => { const key = list.length + ':' + bank.length + ':' + (c0().tdel?.length || 0); if (TC?.key === key && TC.l === list) return TC.L; const own = list.filter(x => x.kind === 'tactica'), ids = new Set([...own.map(x => x.id), ...(c0().tdel || [])]); TC = { key, l: list, L: [...own, ...bank.filter(x => !ids.has(x.id))] }; return TC.L; }, mine = x => !!x.game_id, srcOf = x => mine(x) ? 'mio' : x.id.startsWith('c:') ? 'mae' : 'li'; const SRC = [['mio', 'De mis partidas'], ['mae', 'De maestros'], ['li', 'De Lichess']];
   const lev = x => { const L = LEV[c0().tniv ?? 'm'] || LEV['']; return mine(x) || !x.data.r || (x.data.r >= L[1] && x.data.r <= L[2]); };
   const themesOf = x => { if (x._t) return x._t; const o = thk(x.data.th); if (x.game_id) { const e = games().find(g => g.id === x.game_id)?.errors?.find(z => z.p === plyIn(x)), k = e && X.types.similar(X.types.of(e)); if (KEY[k] && !o.includes(KEY[k])) o.push(KEY[k]); } return x._t = o; };
-  const inTac = (x, src = c0().tsrc || '', th = c0().tema || '') => (!src || (src === 'mio') === mine(x)) && (!th || themesOf(x).includes(th)) && lev(x), tSt = x => state(st(x.id), months(), false), tW = x => (poor(st(x.id)) ? 3 : 1) * (!c0().tema && themesOf(x).some(k => FIN.has(k)) ? .25 : 1);
+  const inTac = (x, src = c0().tsrc || '', th = c0().tema || '') => (!src || src === srcOf(x)) && (!th || themesOf(x).includes(th)) && lev(x), tSt = x => state(st(x.id), months(), false), tW = x => (poor(st(x.id)) ? 3 : 1) * (!c0().tema && themesOf(x).some(k => FIN.has(k)) ? .25 : 1);
   ex.byTheme = k => { ON.tactica = true; c0().tema = KEY[k] || ''; c0().tsrc = ''; X.saveCfg(); PK.tactica.reset(); return X.view('tac', 'tac'); };
   function tacSel() {
-    const o = (v, t) => el('option', { value: v, textContent: t }), src = c0().tsrc || ''; if (c0().tema && !THEMES[c0().tema]) c0().tema = KEY[c0().tema] || '';
-    const N = new Map(), add = (k, d) => { const x = N.get(k) || [0, 0]; x[0] += d; x[1]++; N.set(k, x); }; for (const x of tac()) { if (!lev(x)) continue; const z = tSt(x), d = z === 'ok' || z === 'ko' ? 1 : 0, w = mine(x) ? 'mio' : 'otro'; add('s', d); add('s' + w, d); if (!src || src === w) { add('t', d); for (const k of themesOf(x)) add('t' + k, d); } } const n = k => `(${(N.get(k) || [0, 0]).map(nf).join('/')})`;
-    $('ts').replaceChildren(...[['', 'Todos los problemas'], ['mio', 'De mis partidas'], ['otro', 'Otros']].map(([v, t]) => o(v, `${t} ${n('s' + v)}`))); $('ts').value = src;
+    if (c0().tsrc === 'otro') c0().tsrc = ''; const o = (v, t) => el('option', { value: v, textContent: t }), src = c0().tsrc || ''; if (c0().tema && !THEMES[c0().tema]) c0().tema = KEY[c0().tema] || '';
+    const N = new Map(), add = (k, d) => { const x = N.get(k) || [0, 0]; x[0] += d; x[1]++; N.set(k, x); }; for (const x of tac()) { if (!lev(x)) continue; const z = tSt(x), d = z === 'ok' || z === 'ko' ? 1 : 0, w = srcOf(x); add('s', d); add('s' + w, d); if (!src || src === w) { add('t', d); for (const k of themesOf(x)) add('t' + k, d); } } const n = k => `(${(N.get(k) || [0, 0]).map(nf).join('/')})`;
+    $('ts').replaceChildren(...[['', 'Todos los problemas'], ...SRC].map(([v, t]) => o(v, `${t} ${n('s' + v)}`))); $('ts').value = src;
     $('tth').replaceChildren(...(ON.tactica ? [] : [o('-', 'Elige qué entrenar')]), o('', `Todos los temas ${n('t')}`), ...Object.entries(THEMES).map(([k, t]) => o(k, `${t} ${n('t' + k)}`))); $('tth').value = ON.tactica ? c0().tema || '' : '-';
   }
   const conv = p => { try { const c = new Chess(); let l; for (const s of p.game.pgn.split(' ')) l = c.move(s); const q = p.puzzle, t = new Chess(c.fen()); for (const u of q.solution) t.move(mv(u)); return { id: 'l:' + q.id, kind: 'tactica', fen: c.fen(), source: 'lichess', data: { sol: q.solution, last: l.from + l.to, th: thk(q.themes), r: q.rating } }; } catch { return null; } };
@@ -69,13 +71,26 @@ export function initExercises(X) {
     if (!$('tac').hidden) { tacSel(); totals('tactica'); if (!cur || cur.e.kind !== 'tactica' || cur.done) ex.show('tactica'); }
   }
   /* Que nunca falten: si quedan pocos sin hacer en lo elegido, se traen solos */
-  async function topUp() { const src = c0().tsrc || '', th = c0().tema || ''; if (filling || !ON.tactica || src === 'mio' || tally(tac().filter(x => inTac(x, 'otro', th)), tSt).pend >= (th ? 10 : 30)) return 0; filling = true; try { return await fetchTac(th, th ? 25 : 50); } catch { return 0; } finally { filling = false; if (!$('tac').hidden) { tacSel(); totals('tactica'); } } }
+  async function topUp() { const src = c0().tsrc || '', th = c0().tema || ''; if (filling || !ON.tactica || src === 'mio' || src === 'mae' || tally(tac().filter(x => inTac(x, 'li', th)), tSt).pend >= (th ? 10 : 30)) return 0; filling = true; try { return await fetchTac(th, th ? 25 : 50); } catch { return 0; } finally { filling = false; if (!$('tac').hidden) { tacSel(); totals('tactica'); } } }
 
   /* ---- común ---- */
-  const items = k => k === 'error' ? errors().filter(e => inOrg(e) && inType(e, c0().etip || '')) : tac().filter(x => inTac(x)), S = k => k === 'error' ? eSt : tSt, W = k => k === 'error' ? eW : tW, P = k => k === 'error' ? 'p' : 't';
+  const items = k => !ON[k] ? (k === 'error' ? errors() : tac().filter(lev)) : k === 'error' ? errors().filter(e => inOrg(e) && inType(e, c0().etip || '')) : tac().filter(x => inTac(x)), S = k => k === 'error' ? eSt : tSt, W = k => k === 'error' ? eW : tW, P = k => k === 'error' ? 'p' : 't';
   const label = e => { const g = e.g || games().find(z => z.id === e.game_id); return [g ? X.games.names(g) : themesOf(e).map(k => THEMES[k]).join(', ') || 'Problema', e.x ? `${X.types.name(X.types.of(e.x))}, jugada ${(e.x.p >> 1) + 1}` : g ? about(g) : e.data.ref || (e.data.r ? 'Dificultad ' + e.data.r : '')]; };
   function totals(k) { const A = items(k); strip($(P(k) + 'ls'), tally(A, S(k)), k === 'error' ? 'Errores' : 'Problemas', () => pickList(k === 'error' ? 'Errores KO' : 'Problemas KO', A.filter(e => S(k)(e) === 'ko').slice(0, 80).map(e => [...label(e), () => ex.show(k, e.id)]))); }
   const about = (g, p) => [g.result || 'Sin resultado', g.kind === 'lenta' ? (/^\d{4}$/.test(g.event || '') ? 'Presencial' : g.event || 'Presencial') : [g.event, g.tc].filter(Boolean).join(' '), g.round ? 'Ronda ' + g.round : '', g.played_at ? new Date(g.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : '', p != null ? 'Jugada ' + ((p >> 1) + 1) : ''].filter(Boolean).join(' · ');
+  /* Ficha completa del error: se ve al acertar y también al primer fallo */
+  let FA = null; const anOf = async g => { if (FA?.id !== g.id) FA = { id: g.id, a: await D.getAnalysis(g.id), P: positions(g) }; return FA; };
+  async function card() {
+    const { e, me, p } = cur, g = e.g, i = e.x.p, x = e.x, Y = X.types; if (!g || cur.card) return; cur.card = true; let A; try { A = await anOf(g); } catch {} if (me !== tok || !A?.a) return; const d = errData(g, A.a, A.P, i, false); d.g = x.g; if (e.data.txt) d.whyB = e.data.txt;
+    let at = null; const tap = (ln, k) => { const us = ln === 'ref' ? d.refUs : d.bestUs; if (k < 0) { at = null; board.set(d.fen, cur.side === 'b', e.data.last); board.shapes(['R' + d.u.slice(0, 4), 'G' + d.best[0].slice(0, 4)]); if (!cur.done) board.ask(tryMove); return mark(); } if (k >= us.length) return; at = [ln, k]; const c = new Chess(d.fen); for (const u of us.slice(0, k + 1)) c.move(mv(u)); board.set(c.fen(), cur.side === 'b', us[k]); board.shapes([]); board.ask(null); mark(); };
+    const mark = () => { $('pf').querySelectorAll('.pvm').forEach(b => b.classList.toggle('on', !!at && b.dataset.l === at[0] && +b.dataset.i === at[1])); $('pf').querySelectorAll('.fb').forEach((b, k) => b.classList.toggle('sel', !!at && (at[0] === 'best') === !!k)); const F2 = $('pf'), z = F2.querySelector('.fb.sel'); if (z && F2.scrollHeight > F2.clientHeight + 4) F2.scrollTop += z.getBoundingClientRect().top - F2.getBoundingClientRect().top - 4; };
+    cur.step = q => { if (q === 'up' || q === 'down') return tap(q === 'up' ? 'ref' : 'best', 0); const k = at ? at[1] : -1; if (!at && q < 0) return; tap(at?.[0] || 'ref', k + q); };
+    const SG = { 6: '?!', 2: '?', 4: '??' }, ta = el('textarea', { rows: 1, value: x.nt || '', placeholder: 'Tu comentario: qué pensaste, por qué no lo viste', ariaLabel: 'Tu comentario' }); ta.onkeydown = z => z.stopPropagation(); ta.onblur = () => { const v = ta.value.trim(); if ((x.nt || '') === v) return; if (v) x.nt = v; else delete x.nt; Y.store(g).then(() => toast('Comentario guardado')).catch(() => toast('No se ha podido guardar.')); };
+    const same = cur.bad?.slice(0, 4) === x.u.slice(0, 4), b = (t, q, l) => el('button', { textContent: t, ariaLabel: l, title: l, onclick: () => cur.step(q) }), txt = (l, v) => el('span', { className: 'soft' }, l + ' ', el('b', { textContent: v }));
+    $('pf').replaceChildren(...(same ? [el('p', { className: 'rpt', textContent: 'Has repetido el error.' })] : []), el('div', { className: 'fhd' }, el('b', { className: 'nmv ebx s' + x.g, textContent: seq([d.san], plyOf(g.fen) + i) + SG[x.g] }), txt('Tipo', Y.name(Y.of(x))), txt('Origen', Y.orig[Y.org(x)][0]), delta(d, X.games.val, g.color)), ...errBlocks(d, g, tap), el('div', { className: 'fnv' }, b('‹', -1, 'Jugada anterior de la línea'), b('›', 1, 'Jugada siguiente de la línea')), ta);
+    $('pn').replaceChildren(); if (cur.done) tap('ref', -1); $(p + 'n').hidden = false;
+  }
+  document.addEventListener('keydown', e => { if ($('pla').hidden || !cur?.step || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return; const q = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (q) { e.preventDefault(); cur.step(q); } });
   function origin() { const { e, p } = cur, g = e.game_id && games().find(g => g.id === e.game_id); $(p + 'x').replaceChildren(...(g ? [X.games.nameLine(g), el('div', { textContent: about(g, plyIn(e)) })] : [])); if (g) X.games.fit($(p + 'x')); }
   const q = (t, c = '') => { $(cur.p + 'q').textContent = t; $(cur.p + 'q').className = 'q ' + c; };
   const btn = (p, sol, next) => { $(p + 'sol').hidden = !sol; $(p + 'more').hidden = !next; };
@@ -83,7 +98,7 @@ export function initExercises(X) {
   let bk = null; const bankIn = () => bk ||= loadBank().then(L => { bank = L; TC = null; }).catch(() => { bk = null; });
   ex.show = async (kind, id) => {
     if (id) ON[kind] = true;
-    const p = P(kind), me = ++tok; board.mount(p + 'b'); board.ask(null); if (kind === 'error') { $('po').hidden = true; typeSel(); } else tacSel(); totals(kind); $(p + 'n').replaceChildren(); $(p + 'x').replaceChildren(); btn(p, 0, 0); $(p + 'q').className = 'q'; $(p + 'q').textContent = ''; $(p + 'flag').hidden = $(p + 'game').hidden = false;
+    const p = P(kind), me = ++tok; board.mount(p + 'b'); board.ask(null); if (kind === 'error') { $('po').hidden = true; typeSel(); } else tacSel(); totals(kind); $(p + 'n').replaceChildren(); $(p + 'x').replaceChildren(); if (p === 'p') $('pf').replaceChildren(); btn(p, 0, 0); $(p + 'q').className = 'q'; $(p + 'q').textContent = ''; $(p + 'flag').hidden = $(p + 'game').hidden = false;
     const empty = (t, d) => { cur = null; board.set(new Chess().fen(), false, null); $(p + 'q').textContent = t; $(p + 'x').textContent = d; };
     if (kind === 'tactica' && !bank.length) { $('tq').textContent = 'Cargando problemas…'; await bankIn(); if (me !== tok) return; tacSel(); totals(kind); $('tq').textContent = ''; }
     if (!ON[kind]) return empty('Elige qué entrenar', kind === 'error' ? 'Un tipo de error, un grupo o todos, en el desplegable de arriba.' : 'Un tema o todos, en el desplegable de arriba.');
@@ -102,21 +117,21 @@ export function initExercises(X) {
     if (want.slice(0, 4) !== f + t && !c.isCheckmate()) {
       if (cur.e.data.free && f + t !== cur.e.data.bad?.slice(0, 4)) { // puede haber otra buena: lo decide el motor
         q('Comprobando ' + say(m.san) + '…'); board.ask(null); let r = null; try { await evaluate([{ k: 0, fen: c.fen(), pv: 1 }], 14, (_, z) => { r = z; }, () => me !== tok); } catch {} if (me !== tok) return; const s = cur.side === 'w' ? 1 : -1;
-        if (r && win(cur.e.data.cp * s) - win(r.cp * s) < 4) { board.play(f + t + (m.promotion || '')); cur.c = c; cur.other = say(m.san); return end(); } board.ask(tryMove);
-      } if (cur.ok) { cur.ok = false; cur.bad = f + t; } board.flash(t); q('No es ' + say(m.san) + '. Prueba otra vez.', 'ko'); return; }
+        if (r && win(cur.e.data.cp * s) - win(r.cp * s) < 5) { board.play(f + t + (m.promotion || '')); cur.c = c; cur.other = say(m.san); return end(); } board.ask(tryMove);
+      } if (cur.ok) { cur.ok = false; cur.bad = f + t; } board.flash(t); if (cur.e.kind === 'error') { board.ask(null); return end(); } q('No es ' + say(m.san) + '. Prueba otra vez.', 'ko'); return; }
     board.ask(null); board.play(f + t + (m.promotion || '')); cur.c = c; cur.i++;
     if (cur.i >= sol.length || c.isCheckmate()) return end(); await X.wait(450); if (me !== tok) return; cur.c.move(mv(sol[cur.i])); board.play(sol[cur.i]); cur.i++; if (cur.i >= sol.length) return end(); askMove();
   }
-  async function reveal() { const me = cur.me; cur.ok = false; board.ask(null); $('po').hidden = true; btn(cur.p, 0, 0); const sol = cur.e.data.sol; while (cur.i < sol.length) { cur.c.move(mv(sol[cur.i])); board.play(sol[cur.i++]); await X.wait(700); if (me !== tok) return; } end(); }
+  async function reveal() { const me = cur.me; cur.ok = false; if (cur.e.kind === 'error') { board.ask(null); $('po').hidden = true; return end(); } board.ask(null); $('po').hidden = true; btn(cur.p, 0, 0); const sol = cur.e.data.sol; while (cur.i < sol.length) { cur.c.move(mv(sol[cur.i])); board.play(sol[cur.i++]); await X.wait(700); if (me !== tok) return; } end(); }
   function askPlan() {
     q('¿Cuál es el plan de las ' + (cur.side === 'w' ? 'blancas' : 'negras') + '?'); $('po').hidden = false; const o = cur.e.data.opts.map(x => ({ ...x })).sort(() => Math.random() - .5);
     $('po').replaceChildren(...o.map(x => { const b = el('button', { textContent: x.t }); b.onclick = () => { if (!x.ok) { cur.ok = false; cur.bad ||= x.t; b.className = 'no'; b.disabled = true; $('pn').replaceChildren(el('p', {}, el('b', { className: 'err', textContent: 'No. ' }), x.why)); return; } $('po').querySelectorAll('button').forEach(z => z.disabled = true); b.className = 'yes'; $('po').hidden = true; $('pn').replaceChildren(el('p', {}, el('b', { className: 'good', textContent: x.t + '. ' }), x.why)); cur.e.data.ok?.length ? askMove() : askMove(); }; return b; }));
   }
   function end() {
     const { e, ok, p } = cur, sans = lineOf(e.fen, e.data.sol), x = e.x || (e.game_id && games().find(g => g.id === e.game_id)?.errors?.find(z => z.p === plyIn(e) && !/r$/.test(e.id))); cur.done = true; q(ok ? 'OK' : 'KO', ok ? 'ok' : 'ko'); const n = [el('p', { textContent: cur.other ? `${cur.other} también vale. El motor prefiere ${sans}.` : `Solución: ${sans}` })];
-    if (e.data.bad) n.push(el('p', { textContent: `En la partida jugaste ${lineOf(e.fen, [e.data.bad])}${x ? ` (${evalText(x.a)} a ${evalText(x.c)})` : ''}.` })); if (e.data.txt) n.push(el('p', { className: 'coach', textContent: e.data.txt }));
-    if (x) { n.push(el('p', { className: 'soft', textContent: `Tipo: ${X.types.name(X.types.of(x))}. Origen: ${X.types.orig[X.types.org(x)][0].toLowerCase()}.` })); if (x.nt) n.push(el('p', { className: 'mine' }, el('b', { textContent: 'Qué pensaste: ' }), x.nt)); if (!e.data.txt) D.getAnalysis(e.game_id).then(a => { const t = a?.notes?.[x.p]; if (t && cur?.e.id === e.id) $(p + 'n').append(el('p', { className: 'coach', textContent: t })); }).catch(() => {}); }
-    const th = e.kind === 'tactica' ? themesOf(e).map(k => THEMES[k]) : []; if (th.length) n.push(el('p', { className: 'soft', textContent: 'Tema: ' + th.join(', ') + (e.data.r ? `. Dificultad ${e.data.r}.` : '.') + (e.data.ref ? ` De la partida ${e.data.ref}.` : '') })); if (!ok) n.push(el('p', { className: 'soft', textContent: 'Volverá a salir dentro de unos ejercicios.' })); $(p + 'n').replaceChildren(...n);
+    if (e.kind === 'error') { q(ok ? 'OK' : cur.bad ? `KO: ${lineOf(e.fen, [cur.bad])} no vale` : 'KO', ok ? 'ok' : 'ko'); n.length = 0; if (cur.other) n.push(el('p', { textContent: `${cur.other} también vale.` })); if (!ok) n.push(el('p', { className: 'soft', textContent: 'Queda pendiente: volverá a salir dentro de unos errores.' })); } else if (e.data.bad) n.push(el('p', { textContent: `En la partida jugaste ${lineOf(e.fen, [e.data.bad])}${x ? ` (${evalText(x.a)} a ${evalText(x.c)})` : ''}.` })); if (e.kind !== 'error' && e.data.txt) n.push(el('p', { className: 'coach', textContent: e.data.txt }));
+    if (x && e.kind !== 'error') { n.push(el('p', { className: 'soft', textContent: `Tipo: ${X.types.name(X.types.of(x))}. Origen: ${X.types.orig[X.types.org(x)][0].toLowerCase()}.` })); if (x.nt) n.push(el('p', { className: 'mine' }, el('b', { textContent: 'Qué pensaste: ' }), x.nt)); if (!e.data.txt) D.getAnalysis(e.game_id).then(a => { const t = a?.notes?.[x.p]; if (t && cur?.e.id === e.id) $(p + 'n').append(el('p', { className: 'coach', textContent: t })); }).catch(() => {}); }
+    const th = e.kind === 'tactica' ? themesOf(e).map(k => THEMES[k]) : []; if (th.length) n.push(el('p', { className: 'soft', textContent: 'Tema: ' + th.join(', ') + (e.data.r ? `. Dificultad ${e.data.r}.` : '.') + (e.data.ref ? ` De la partida ${e.data.ref}.` : '') })); if (!ok && e.kind !== 'error') n.push(el('p', { className: 'soft', textContent: 'Volverá a salir dentro de unos ejercicios.' })); $(p + 'n').replaceChildren(...n); if (e.kind === 'error') { const keep = n; card().then(() => { if (cur?.e === e) $('pn').replaceChildren(...keep); }); }
     const id = 'x:' + e.id; X.stats[id] = grade(X.stats[id], ok, Date.now(), cur.bad.slice(0, 5)); X.dirty(id); X.flush(); PK[e.kind].done(e.id, ok); X.attempt({ exercise: e.id, kind: e.kind, score: ok ? 1 : 0, ms: Math.min(36e5, Date.now() - cur.t0), answer: { error: cur.bad || null } }); btn(p, 0, 1); totals(e.kind); e.kind === 'error' ? typeSel() : tacSel();
   }
   const lineOf = (fen, us) => { const c = new Chess(fen), o = []; try { for (const u of us) o.push(c.move({ ...mv(u), promotion: u[4] || 'q' }).san); } catch {} return seq(o, plyOf(fen)); };
@@ -133,7 +148,7 @@ export function initExercises(X) {
     const err = kind === 'error', A = err ? errors() : tac(), s = S(kind), H = e => st(e.id), redo = () => ex.panel(kind), box = el('div', { className: 'stbx' }), nm = err ? 'Errores' : 'Problemas'; strip(box, tally(A, s), nm, () => pickList(nm + ' KO', A.filter(e => s(e) === 'ko').slice(0, 80).map(e => [...label(e), async () => { await X.view(err ? 'pla' : 'tac', err ? 'pla' : 'tac'); ex.show(kind, e.id); }])));
     const o = [box, ...okko({ rows: X.attempts(err ? ['error', 'plan'] : ['tactica']), name: kind, X, unit: err ? 'errores' : 'problemas', redo })];
     if (err) { const T = X.types, G = Object.entries(T.fam).map(([f, n]) => { const L = A.filter(e => T.get(T.of(e.x)).f === f), M = new Map(); for (const e of L) { const k = T.of(e.x); M.has(k) ? M.get(k).push(e) : M.set(k, [e]); } return { n, items: L, go: () => ex.byType(f === 'X' ? 'x' : '#' + f), sub: [...M].map(([k, v]) => ({ n: T.name(k), items: v, go: () => ex.byType(k) })).sort((a, b) => b.items.length - a.items.length) }; }).filter(r => r.items.length).sort((a, b) => b.items.length - a.items.length); o.push(el('h2', { textContent: 'Por tipo de error' }), table('Tipo', G, s, H, opP, redo), el('h2', { textContent: 'Por origen' }), table('Origen', Object.entries(T.orig).map(([k, v]) => ({ n: v[0], items: A.filter(e => T.org(e.x) === k), go: () => ex.byType('@' + k) })).filter(r => r.items.length), s, H, opP, redo)); }
-    else { const go = (src, th) => () => { ON.tactica = true; c0().tsrc = src; c0().tema = th; X.saveCfg(); X.view('tac', 'tac'); }; o.push(el('h2', { textContent: 'Por origen' }), table('Origen', [['mio', 'De mis partidas'], ['otro', 'Otros']].map(([v, n]) => ({ n, items: A.filter(x => inTac(x, v, '')), go: go(v, '') })).filter(r => r.items.length), s, H, opP, redo), el('h2', { textContent: 'Por tema' }), table('Tema', Object.entries(THEMES).map(([k, n]) => ({ n, items: A.filter(x => inTac(x, '', k)), go: go('', k) })).filter(r => r.items.length).sort((a, b) => b.items.length - a.items.length), s, H, opP, redo)); }
+    else { const go = (src, th) => () => { ON.tactica = true; c0().tsrc = src; c0().tema = th; X.saveCfg(); X.view('tac', 'tac'); }; o.push(el('h2', { textContent: 'Por origen' }), table('Origen', SRC.map(([v, n]) => ({ n, items: A.filter(x => inTac(x, v, '')), go: go(v, '') })).filter(r => r.items.length), s, H, opP, redo), el('h2', { textContent: 'Por tema' }), table('Tema', Object.entries(THEMES).map(([k, n]) => ({ n, items: A.filter(x => inTac(x, '', k)), go: go('', k) })).filter(r => r.items.length).sort((a, b) => b.items.length - a.items.length), s, H, opP, redo)); }
     $('exb').replaceChildren(...o);
   };
 
