@@ -1,13 +1,13 @@
 // Tablero de análisis: motor en directo, variantes, comentarios, flechas, árbol y tus partidas en cada posición.
-import { Chess } from './chess.js?v=33';
-import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=33';
-import { Live } from './engine.js?v=33';
-import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=33';
-import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=33';
-import { typeAll } from './errores.js?v=33';
-import { evaluate } from './engine.js?v=33';
-import { errData, evTag } from './ficha.js?v=33';
-import { isPhone } from './partidas.js?v=33';
+import { Chess } from './chess.js?v=34';
+import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=34';
+import { Live } from './engine.js?v=34';
+import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=34';
+import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=34';
+import { typeAll } from './errores.js?v=34';
+import { evaluate } from './engine.js?v=34';
+import { errData, evTag } from './ficha.js?v=34';
+import { isPhone } from './partidas.js?v=34';
 
 export function initBoard(X) {
   const { $, D, board } = X, ab = {}; let S = null, U = [], live = new Live(), onEng = false, tab = 'arbol', saveT = null, idle = null, back = null;
@@ -23,11 +23,21 @@ export function initBoard(X) {
     await X.view('ana'); label(); board.mount('nb'); tab = o.tab || 'arbol'; $('nsaved').textContent = ''; graft(); go(S.cur, false, o.fol); if (S.kind === 'cap') leafEvals(); if (S.a && !S.a.lg) lengthen();
   }
   /* ---- líneas del módulo: variantes de la partida que no se guardan (n.e), con su valoración (n.ev) y su comentario (n.ac) ---- */
-  const mainOf = n => n.ch.find(x => !x.e) || null;
+  const vis = n => S.hid?.size ? n.ch.filter(x => !x.h) : n.ch, mainOf = n => n.ch.find(x => !x.e && !x.h) || null;
   function graft() {
-    if (S.kind !== 'game' || !S.a) return; const add = (from, us, ev) => { let a = from, first = null; for (const u of us) { let x = a.ch.find(c => c.u === u); if (!x) { x = addMove(a, u, S.fen0 || ''); x.e = true; x.ev = ev; } first ||= x; a = x; } return first; };
+    if (S.kind === 'cap') return graftCap(); if (S.kind !== 'game' || !S.a) return; const add = (from, us, ev) => { let a = from, first = null; for (const u of us) { let x = a.ch.find(c => c.u === u); if (!x) { x = addMove(a, u, S.fen0 || ''); x.e = true; x.ev = ev; } first ||= x; a = x; } return first; };
     for (const [i, t] of Object.entries(S.notes)) { const n = nodeAt(+i + 1); if (n.ply === +i + 1 && n.g) n.ac = t; }
     for (const i of S.er) { const d = data(i), P = nodeAt(i), E = nodeAt(i + 1); E.ac = d.why; add(E, d.ref.slice(1), d.b); const b = add(P, d.best, d.a); if (b) { b.ac = d.whyB; b.bst = true; } } S.named = false;
+  }
+  /* Capítulos: lo que el módulo jugaría distinto, las respuestas del rival que faltan y cómo seguir al final de cada línea */
+  function graftCap() {
+    if (S.hid) { const H = new Map(); walk(S.root, n => { if (n.p) delete n.h; }); for (const k of S.hid) { let n = S.root; for (const u of k.split(' ')) { n = n.ch.find(c => c.u === u); if (!n) break; } if (n) n.h = true; } }
+    const ev = X.evals(), me = S.side, sg = me === 'w' ? 1 : -1, L = []; walk(S.root, n => { if (!n.e) L.push(n); }); if (!L.includes(S.root)) L.unshift(S.root);
+    for (const n of L) {
+      const e = ev.get(n.k), K = n.ch.filter(x => !x.e); if (!e?.best || n.h || n.ply < 2 || Math.abs(e.cp) > 9000) continue; if (n.ch.some(x => x.u === e.best)) continue; let t = '';
+      if (!K.length) t = n.t === me ? 'Para seguir, el módulo propone esta.' : 'El rival seguiría así.'; else { const v = K.map(x => ev.get(x.k)?.cp).filter(x => x != null); if (v.length < K.length) continue; const d = n.t === me ? win(e.cp * sg) - win(Math.max(...v.map(x => x * sg))) : win(Math.min(...v.map(x => x * sg))) - win(e.cp * sg); if (d < (n.t === me ? 5 : 3)) continue; t = n.t === me ? `El módulo la prefiere: ${evalText(e.cp)}; con la tuya, ${evalText(sg * Math.max(...v.map(x => x * sg)))}.` : 'Hueco: es mejor para el rival y no tienes respuesta.'; }
+      try { const x = addMove(n, e.best, S.fen0 || ''); x.e = true; x.ev = e.cp; x.ac = t; if (K.length) x.bst = n.t === me; } catch {}
+    } S.named = false;
   }
   const prune = () => walk(S.root, n => { if (n.ch.some(x => x.e)) n.ch = n.ch.filter(x => !x.e); });
   /* Al escribir en una línea del módulo, o seguirla con otra jugada, pasa a ser tuya */
@@ -53,7 +63,18 @@ export function initBoard(X) {
   /* Lleva al repertorio las jugadas hasta n, con tus comentarios y signos */
   async function addBook(n) { if (!n.p) return toast('Avanza hasta la jugada que quieras guardar.'); const s = S; await flushSave(); X.book.addLine(pathTo(n), S.fen0, S.side, { done: () => { if (S === s) { resume(); draw(); } }, open: (st, ch, us) => ab.chapter(st, ch, us, s.g ? { g: s.g, ply: n.g ? n.ply : 0 } : null) }); }
   const nodeAt = i => { let n = S.root; for (let x; i-- > 0 && (x = mainOf(n));) n = x; return n; };
-  ab.chapter = (study, ch, leafKeys, ret) => { const root = X.treeOf(ch); let at = root; for (const u of leafKeys || []) { const x = at.ch.find(c => c.u === u); if (!x) break; at = x; } return open({ kind: 'cap', root, fen0: ch.fen || null, side: X.sideOf(ch), study, ch, title: X.chName(ch), ret }, at); };
+  /* only: se ve solo esa línea; lo demás del capítulo queda oculto, no se pierde */
+  const others = (root, us) => { const H = new Set(), P = []; let n = root; for (const u of us) { for (const c of n.ch) if (c.u !== u && !c.e) H.add([...P, c.u].join(' ')); const x = n.ch.find(c => c.u === u); if (!x) break; P.push(u); n = x; } return H; };
+  ab.chapter = (study, ch, leafKeys, ret, only) => { const root = buildTree(ch); let at = root; for (const u of leafKeys || []) { const x = at.ch.find(c => c.u === u); if (!x) break; at = x; } return open({ kind: 'cap', root, fen0: ch.fen || null, side: X.sideOf(ch), study, ch, title: X.chName(ch), ret, hid: only ? others(root, leafKeys) : null }, at); };
+  /* Ver solo la línea en la que estás, o el capítulo entero */
+  function solo() { const at = place0(); if (S.hid) S.hid = null; else { let n = S.cur; while (mainOf(n)) n = mainOf(n); while (n.e) n = n.p; S.hid = others(S.root, pathTo(n).map(a => a.u)); } prune(); walk(S.root, n => { delete n.h; }); graft(); let n = S.root; for (const u of at) n = n.ch.find(x => x.u === u) || n; go(n); }
+  /* Analiza con el módulo las posiciones que se ven, y deja puestas sus propuestas */
+  async function grow9() {
+    const s = S; if (s.run) { s.halt = true; return; } const L = []; walk(s.root, n => { let h = false; for (let a = n; a; a = a.p) h ||= a.h; if (n.p && !n.e && !h) L.push(n); }); const jobs = [...new Map(L.filter(n => !X.evals().get(n.k)?.best || (X.evals().get(n.k).d || 0) < 16).map(n => [n.k, { k: n.k, fen: fenAt(n).fen(), pv: 1 }])).values()].filter(j => !new Chess(j.fen).isGameOver());
+    const redo = () => { if (S !== s || s.cur.e) return; const at = place0(); prune(); graft(); let n = s.root; for (const u of at) n = n.ch.find(x => x.u === u) || n; s.cur = n; draw(); }; if (!jobs.length) { redo(); return toast('Ya está analizado.'); }
+    s.run = `0 de ${jobs.length}`; s.halt = false; draw(); let buf = new Map(), k = 0; const t0 = Date.now(), put = () => { const b = buf; buf = new Map(); if (b.size) D.saveEvals(b).catch(() => {}); };
+    try { await evaluate(jobs, 18, (key, r) => { const e = { cp: r.cp, d: 18, best: r.best }; X.evals().set(key, e); buf.set(key, e); k++; const left = Math.round((Date.now() - t0) / k * (jobs.length - k) / 1000); s.run = `${k} de ${jobs.length}${left > 50 ? `, quedan ${Math.ceil(left / 60)} min` : ''}`; if (S === s) { const b = $('nact').querySelector('.gr9'); if (b) b.textContent = 'Parar · ' + s.run; } if (buf.size >= 10) { put(); redo(); } }, () => S !== s || s.halt); } catch (e) { console.error(e); if (S === s) toast('El módulo ha fallado.'); } put(); const st = s.halt; s.run = ''; redo(); if (S === s) { draw(); toast(st ? 'Parado. Lo analizado queda guardado.' : 'Analizado'); }
+  }
   const BADS = [2, 4, 6];
   const mkRoot = (g, mt) => { const root = buildTree({ fen: g.fen || '', mt: g.moves }); let n = root; while (n.ch[0]) { n = n.ch[0]; n.g = true; } if (mt) mergeKeep(root, buildTree({ fen: g.fen || '', mt })); return root; };
   ab.game = async (g, ply, t, keep) => {
@@ -92,7 +113,7 @@ export function initBoard(X) {
   }
   async function flushSave() {
     clearTimeout(saveT); const s = S; if (!s?.dirty) return; s.dirty = false; const mt = toMt(s.root);
-    try { if (s.kind === 'cap') { s.ch.mt = mt; await X.book.save(s.study, s.ch); } else { const own = hasNotes(s.root); await D.updateGame(s.g.id, { mt: own ? mt : null }); s.g.noted = own; } if (S === s) $('nsaved').textContent = 'Guardado'; }
+    try { if (s.kind === 'cap') { s.ch.mt = mt; X.dropTree(s.ch.id); await X.book.save(s.study, s.ch); } else { const own = hasNotes(s.root); await D.updateGame(s.g.id, { mt: own ? mt : null }); s.g.noted = own; } if (S === s) $('nsaved').textContent = 'Guardado'; }
     catch (e) { console.error(e); s.dirty = true; if (S === s) { $('nsaved').textContent = 'Sin guardar: reintento'; saveT = setTimeout(flushSave, 8000); } }
   }
   ab.flush = flushSave;
@@ -112,7 +133,7 @@ export function initBoard(X) {
   /* Error siguiente o anterior al sitio en el que estás. Con loop, vuelve al primero */
   function nextErr(d, loop) { const E = S?.er; if (!E?.length) return; let a = S.cur; while (!onMain(a)) a = a.p; const at = a.ply, i = d > 0 ? E.find(x => x > at || (x === at && !before(S.cur))) : E.findLast(x => x < at - (before(S.cur) || at === 0 ? 0 : 1)); if (i != null) goErr(i); else if (loop) goErr(E[0]); }
   /* Continuaciones en orden: la jugada de la partida, la mejor si era un error, y el resto */
-  const ks = n => before(n) ? [...n.ch.filter(x => x.g), ...n.ch.filter(x => x.bst), ...n.ch.filter(x => !x.g && !x.bst)] : n.ch;
+  const ks = n => before(n) ? [...n.ch.filter(x => x.g), ...n.ch.filter(x => x.bst), ...n.ch.filter(x => !x.g && !x.bst)] : vis(n);
   const data = i => { let d = S.ed.get(i); if (!d) { d = errData(S.g, S.a, S.P, i, i && S.sg[i - 1].d >= 10); d.g = S.sg[i].g; S.ed.set(i, d); } return d; };
   /* Antes de un error: en rojo lo que se jugó, en verde lo mejor */
   const auto = n => before(n) ? ['R' + S.P.info[n.ply].u.slice(0, 4), ...(S.a.e[n.ply][1] ? ['G' + S.a.e[n.ply][1].slice(0, 4)] : [])] : [];
@@ -132,7 +153,7 @@ export function initBoard(X) {
   function draw() {
     if (!S) return; $('nfirst').disabled = $('nprev').disabled = !S.cur.p; $('nnext').disabled = $('nlast').disabled = !S.cur.ch.length; undoBtn();
     document.querySelectorAll('#ntabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); $('nmot').setAttribute('aria-pressed', onEng); $('ana').classList.toggle('gp', tab === 'partidas' && S.kind !== 'arbol');
-    if (S.kind === 'arbol') games(); else if (tab === 'arbol') tree(); else explorer(); under(); actions(); const G = $('ngr'); G.hidden = !S.a || S.kind !== 'game'; if (!G.hidden) graph(G);
+    if (S.kind === 'arbol') games(); else if (tab === 'arbol') tree(); else explorer(); under(); actions(); const G = $('ngr'); G.hidden = !S.a || S.kind !== 'game'; if (!G.hidden) graph(G); else if (S.kind === 'cap') graphCap(G);
   }
   /* ---- debajo del tablero: última jugada, opciones, línea y comentarios ---- */
   let shown = null, noteT = null;
@@ -140,7 +161,7 @@ export function initBoard(X) {
   /* La jugada N, O o T de la partida */
   const devOf = () => { if (S.kind !== 'game') return null; const d = X.games.deviation(S.g), T = X.games.DEV[d.t]; return T ? { ...d, at: d.t === 'final' ? d.mark : d.ply, l: T[2] } : null; };
   /* Marco del tablero: color del error si la última jugada es un error tuyo; amarillo si es la N, O o T; azul si hay varias continuaciones */
-  function frame() { const n = S.cur, d = n.g ? devOf() : null, B = $('nb').classList, c = n.g && mineBad(n.ply - 1) ? 'fr' + S.sg[n.ply - 1].g : d && d.at === n.ply - 1 ? 'frY' : n.ch.length > 1 && S.kind !== 'arbol' ? 'frB' : ''; for (const x of ['fr2', 'fr4', 'fr6', 'frY', 'frB']) B.toggle(x, x === c); }
+  function frame() { const n = S.cur, d = n.g ? devOf() : null, B = $('nb').classList, c = n.g && mineBad(n.ply - 1) ? 'fr' + S.sg[n.ply - 1].g : d && d.at === n.ply - 1 ? 'frY' : vis(n).length > 1 && S.kind !== 'arbol' ? 'frB' : ''; for (const x of ['fr2', 'fr4', 'fr6', 'frY', 'frB']) B.toggle(x, x === c); }
   const evOf = n => n.ev ?? (n.g && S.a ? S.a.e[n.ply]?.[0] : null) ?? X.evals().get(n.k)?.cp, sevOf = n => n.g && mineBad(n.ply - 1) ? S.sg[n.ply - 1].g : 0;
   /* La jugada a la que se refieren la línea y los comentarios: antes de un error, la opción elegida; si no, la última */
   const target = () => before(S.cur) ? ks(S.cur)[S.alt] || S.cur : S.cur;
@@ -149,7 +170,7 @@ export function initBoard(X) {
     $('nlast1').replaceChildren(el('b', { className: sv ? 'ebx s' + sv : n.bst ? 'bst' : '', textContent: n.p ? full(n) : 'Inicio' }), evs(n) ? el('span', { textContent: evs(n) }) : '');
     $('nops').replaceChildren(...(K.length ? K.map((x, i) => { const q = sevOf(x), cp = evOf(x), b = el('button', { onclick: () => go(x, true, S.fol) }, el('span', { className: q ? 'ot' + q : x.bst ? 'bst' : '', textContent: full(x) }), cp == null ? '' : evTag(cp, S.side)); b.setAttribute('aria-pressed', i === S.alt); return b; }) : [el('span', { className: 'soft', textContent: n.p ? 'Fin de la línea' : '' })])); $('nops').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
     const e = before(n) ? n.ply : sv ? n.ply - 1 : -1, H = $('nhd'); H.hidden = e < 0; if (e >= 0) errRow(e); const L = sel && (sel.e || before(n) || !sel.g && S.kind === 'game') ? lineOf(sel) : null; $('nln').hidden = !L; if (L) $('nln').replaceChildren(...L); const low = $('ana').classList.contains('low');
-    const T = target(), o = info(T), x = low && e >= 0 && S.g.errors?.find(z => z.p === e); if (x) o.push(el('div', { className: 'tyl' }, ...tyBtns(x))); $('nau').replaceChildren(...o); $('nau').hidden = !o.length; comment(T);
+    const T = target(), o = info(S.kind === 'cap' && sel?.e ? sel : T), x = low && e >= 0 && S.g.errors?.find(z => z.p === e); if (x) o.push(el('div', { className: 'tyl' }, ...tyBtns(x))); $('nau').replaceChildren(...o); $('nau').hidden = !o.length; comment(T);
   }
   /* La línea de la opción elegida, con jugadas que se pueden tocar y su valoración al final */
   function lineOf(sel) { const o = [], q = sevOf(sel); let n = sel, last = sel; for (let k = 0; n && k < 24; k++) { const x = n; o.push(el('button', { className: 'pvm', textContent: num(x, !k) + say(sanOf(x)) + (k ? '' : signOf(x)), onclick: () => go(x, false, true) }), ' '); last = n; n = q && n === sel ? n.ch.find(y => y.e) || mainOf(n) : n.ch[0]; if (last.g && last !== sel && k > 8) break; } const cp = q ? data(sel.ply - 1).b : evOf(last); if (cp != null) o.push(evTag(cp, S.side)); return o; }
@@ -198,6 +219,11 @@ export function initBoard(X) {
     const s = S, L = []; walk(s.root, n => { if (n.p && !n.ch.length && !X.evals().has(n.k)) L.push(n); }); if (!L.length) return; const jobs = L.slice(0, isPhone ? 12 : 150).map(n => ({ k: n.k, fen: fenAt(n).fen(), pv: 1 })); let buf = new Map(); const put = () => { const b = buf; buf = new Map(); if (b.size) D.saveEvals(b).catch(() => {}); if (S === s && tab === 'arbol') tree(); };
     try { await evaluate(jobs, 16, (k, r) => { const e = { cp: r.cp, d: 16, best: r.best }; X.evals().set(k, e); buf.set(k, e); if (buf.size >= 20) put(); }, () => S !== s); } catch (e) { console.error(e); } put();
   }
+  /* Valoración a lo largo de la línea en la que estás */
+  function graphCap(G) {
+    let z = S.cur; for (let x; (x = z.e ? z.ch[0] : mainOf(z));) z = x; const L = [S.root, ...pathTo(z)], v = L.map(n => n.ev ?? X.evals().get(n.k)?.cp ?? null); if (v.filter(x => x != null).length < 4 || L.length < 6) { G.hidden = true; return; } G.hidden = false; let l = v.find(x => x != null); const f = v.map(x => l = x ?? l), n = L.length - 1, at = L.indexOf(S.cur);
+    G.innerHTML = `<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Valoración a lo largo de la línea"><rect width="300" height="80" fill="var(--gk)"/><polygon points="0,80 ${f.map((c, i) => `${i / n * 300},${((100 - win(c)) * .8).toFixed(1)}`).join(' ')} 300,80" fill="var(--gw)"/><line x1="0" x2="300" y1="40" y2="40" stroke="var(--soft)" stroke-width="1" vector-effect="non-scaling-stroke"/>${at < 0 ? '' : `<line x1="${at / n * 300}" x2="${at / n * 300}" y1="0" y2="80" stroke="#2f7de1" stroke-width="2" vector-effect="non-scaling-stroke"/>`}</svg><div class="tk"></div>`; G.firstChild.onclick = e => { const r = e.currentTarget.getBoundingClientRect(); go(L[Math.round((e.clientX - r.left) / r.width * n)]); };
+  }
   function graph(G) {
     const e = S.a.e, n = e.length - 1, y = i => (100 - win(e[i][0])) * .8, pts = e.map((_, i) => `${i / n * 300},${y(i).toFixed(1)}`).join(' '), tk = [], at = onMain(S.cur) ? S.cur.ply : -1; for (let k = 5; 2 * k <= n; k += 5) tk.push(k);
     G.innerHTML = `<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Valoración a lo largo de la partida"><rect width="300" height="80" fill="var(--gk)"/><polygon points="0,80 ${pts} 300,80" fill="var(--gw)"/><line x1="0" x2="300" y1="40" y2="40" stroke="var(--soft)" stroke-width="1" vector-effect="non-scaling-stroke"/>${S.er.map(i => { const q = S.sg[i].g; return `<line x1="${(i + 1) / n * 300}" x2="${(i + 1) / n * 300}" y1="0" y2="80" stroke="${q === 6 ? '#d98200' : 'var(--hit)'}" stroke-width="${q === 4 ? 3 : 2}" vector-effect="non-scaling-stroke"/>`; }).join('')}${at < 0 ? '' : `<line x1="${at / n * 300}" x2="${at / n * 300}" y1="0" y2="80" stroke="#2f7de1" stroke-width="2" vector-effect="non-scaling-stroke"/>`}</svg><div class="tk">${tk.map(k => `<i class="${k % 10 ? '' : 'm'}" style="left:${2 * k / n * 100}%">${k % 10 ? '' : k}</i>`).join('')}</div>`;
@@ -223,7 +249,7 @@ function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START)
     };
     const run = (n, box, first) => {
       for (;;) {
-        if (!n.ch.length) return; let [a, ...r] = n.ch; if (a.e && !n.e) { r = n.ch; a = null; } else { const t = tok(a, first); box.append(...t.o); first = t.br; }
+        const V = vis(n); if (!V.length) return; let [a, ...r] = V; if (a.e && !n.e) { r = V; a = null; } else { const t = tok(a, first); box.append(...t.o); first = t.br; }
         for (const x of r) {
           if (x.e) { const w = el('div', { className: 'vr eng' }), t = tok(x, true); w.append(...t.o); run(x, w, t.br); box.append(w); first = true; continue; }
           const f = S.fold.has(x), v = el('div', { className: 'vr' }), h = el('div', { className: 'vh' }, el('button', { className: 'fo', textContent: f ? '+' : '−', ariaLabel: f ? 'Desplegar' : 'Plegar', onclick: () => { if (f) { S.fold.delete(x); names(x); } else S.fold.add(x); tree(); } })), tx = tok(x, true);
@@ -290,7 +316,7 @@ function names(from) { const c = from ? fenAt(from) : new Chess(S.fen0 || START)
   const canCut = n => !!n.p && !n.e && S.kind !== 'arbol' && (!n.g || S.kind === 'game' && n.ply > 1), cutHere = () => S.cur.g ? cutGame() : del();
   function actions() {
     const n = S.cur, k = S.kind, B = (t, f, c = '') => el('button', { textContent: t, className: c, onclick: f }), o = [];
-    if (k === 'game' && S.g.status !== 'analizada' && !S.run) o.push(B('Analizar', analizar, 'main')); if (k === 'cap') o.push(B('Entrenar', async () => { const id = S.ch.id; await flushSave(); ab.leave(); X.trainScope('c:' + id); }));
+    if (k === 'game' && S.g.status !== 'analizada' && !S.run) o.push(B('Analizar', analizar, 'main')); if (k === 'cap') o.push(B(S.run ? 'Parar · ' + S.run : S.hid ? 'Analizar la línea' : 'Analizar el capítulo', grow9, 'gr9'), B(S.hid ? 'Ver el capítulo entero' : 'Solo esta línea', solo)); if (k === 'cap') o.push(B('Entrenar', async () => { const id = S.ch.id; await flushSave(); ab.leave(); X.trainScope('c:' + id); }));
     if (k === 'arbol' || k === 'libre') { if ((k === 'arbol' && (n.p || S.fen0)) || (k === 'libre' && n.p)) o.push(B(k === 'arbol' ? 'Al principio' : 'Empezar de cero', () => { if (k === 'arbol' && !S.fen0) return go(S.root); const b = back; (k === 'arbol' ? ab.tree({ col: S.side }) : ab.free()).then(() => { back = b; }); })); }
     if (k === 'cap' && n.p) o.push(B(isCrit(S.ch, tip(n)) ? '★ Crítica' : '☆ Crítica', () => critic(n)));
     $('nact').hidden = !o.length; $('nact').replaceChildren(...o); for (const b of ['nano', 'nexp', 'nvar', 'nanot']) $(b).hidden = k === 'arbol'; $('nrep').hidden = k === 'cap'; $('nano').disabled = !n.p; $('nmore').hidden = !isPhone || k === 'arbol'; notas();

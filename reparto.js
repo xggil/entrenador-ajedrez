@@ -1,7 +1,7 @@
 // Regla del repertorio: cada línea vive en la subapertura de su posición. Aquí se reparten los capítulos que mezclan varias.
-import { buildTree, toMt, mergeTree, answers, isCrit, walk, pathTo, seq, newId, mv } from './core.js?v=33';
-import { named, NONE } from './aperturas.js?v=33';
-import { Chess } from './chess.js?v=33';
+import { buildTree, toMt, mergeTree, answers, isCrit, walk, pathTo, seq, newId, mv } from './core.js?v=34';
+import { named, NONE } from './aperturas.js?v=34';
+import { Chess } from './chess.js?v=34';
 const CR = [250, 251], SMALL = 5;
 /* Líneas que se entrenan: tu jugada principal y todas las del rival. Con blancas, todas las primeras jugadas */
 export function trainEnds(root, side, fen) {
@@ -61,4 +61,14 @@ export function arrange(L, { work = null, treeOf = ch => buildTree(ch), rename =
     if (x.log) log.push({ ...x.log, en: x });
   }
   return { out, log };
+}
+
+/* Jugadas de un capítulo desde la 1: S (hasta donde se bifurca), d (dónde aparece su subapertura) y t (las que lo distinguen) */
+export function chapterMoves(root, side, op, used = new Set(), max = 5) {
+  const E = trainEnds(root, side), W = new Map(); for (const e of E) for (let a = e; a; a = a.p) W.set(a, (W.get(a) || 0) + 1); const H = new Set(); if (op) for (const e of E) { let h = false; for (let a = e; a; a = a.p) { if (named(a.k) === op) h = true; if (h) H.add(a); } }
+  const kids = n => n.ch.filter(x => W.has(x)).sort((a, b) => W.get(b) - W.get(a)), isOp = n => { for (let a = n; a; a = a.p) { const x = named(a.k); if (x) return x === op; } return false; };
+  let n = root; const path = []; while (true) { const K = kids(n); if (!K.length) break; const t = isOp(n) || !op ? (K.length === 1 || W.get(K[0]) > W.get(n) * .65 ? K[0] : null) : K.find(x => H.has(x)) || K[0]; if (!t) break; path.push(t); n = t; }
+  const c = new Chess(), S = path.map(x => c.move(mv(x.u)).san); let d = path.findIndex(x => named(x.k) === op); if (d < 0) d = 0; if (!S.length) return { S, d: 0, op: [], pre: '', t: '' };
+  let k = Math.min(S.length, d + max), t = ''; const base = d + 1 < S.length ? d + 1 : d, mk = q => { let x = seq(S.slice(base, q), base); if (q === S.length && q - base < 3) { const K = kids(n), o = K.slice(0, 3).map((y, i) => { const z = c.move(mv(y.u)).san; c.undo(); return i ? seq([z], S.length).replace(/^[\d.]+\s*/, '') : seq([z], S.length); }); if (o.length > 1) x += (x ? ' con ' : '') + o.slice(0, -1).join(', ') + (K.length > 3 ? ', ' : ' o ') + o.at(-1) + (K.length > 3 ? '…' : ''); } return x; };
+  t = mk(k); while (used.has(t) && k < S.length && k < d + 14) t = mk(++k); used.add(t); return { S, d, op: S.slice(0, d + 1), pre: seq(S.slice(0, base), 0), t };
 }

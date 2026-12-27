@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-v="33"><head><meta charset="utf-8">
+<html lang="es" data-v="34"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Entrenador de ajedrez</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -113,7 +113,8 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
 .ch button{padding:6px 10px;font-size:14px}.set{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.set label{display:grid;gap:4px;align-content:start}
 input[type=file]{font:inherit;max-width:100%;padding:12px;border:2px dashed var(--line);border-radius:8px;width:100%;font-size:16px}
 </style>
-<section id="rep" hidden><div class="wrap"><div class="rh"><input type="search" id="rq" placeholder="Buscar apertura o capítulo" aria-label="Buscar apertura o capítulo" autocomplete="off"><button id="rnew">+ Capítulo</button><button id="rimp">Importar</button></div>
+<section id="rep" hidden><div class="wrap"><div class="rh"><input type="search" id="rq" placeholder="Buscar por nombre o jugadas" aria-label="Buscar por nombre o jugadas" autocomplete="off"><button id="rnew">+ Capítulo</button><button id="rimp">Importar</button></div>
+<div id="rfl" class="rfl"></div>
 <div id="bka" class="coach" hidden><p id="bkt"></p><button id="bkn">Descargar copia</button></div><p id="em" class="soft" aria-live="polite"></p><button id="stop" hidden>Parar</button><div id="studies"></div>
 <input type="file" id="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn" multiple hidden></div></section>
 
@@ -428,11 +429,27 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}#studies su
 @media(min-width:860px) and (max-height:760px){#ana,#ana:not(.sina){--b:min(56cqw - 46px,100cqh - 248px)}#ana.sina{--b:min(74cqw - 46px,100cqh - 248px)}#ana.low #nu:not([hidden]){padding:5px 9px 6px;gap:2px 8px!important}#ana.low #ntx{min-height:30px;padding:3px 9px;font-size:14px}}
 @media(min-width:860px){#ana.xnar #nh1{gap:5px}#ana.xnar #nback{width:28px;min-height:36px}#ana.xnar .ghd{gap:0 6px}#ana.xnar .ghd .rs{width:36px;font-size:13px;height:36px}#ana.xnar .ghd .rs.ta{font-size:10px}#ana.xnar #nsq{gap:4px}#ana.xnar #nsq .sq2{min-width:43px;font-size:13px;height:36px;padding:0 2px}#ana.xnar #nsq .sq2.er{min-width:27px}#ana.xnar .ghd .nl{font-size:12.5px;line-height:17px}#ana.xnar #ntit{padding:0}
 #ana.xnar #nhd{gap:4px!important}#ana.xnar #nhd .nerr{gap:3px;font-size:13.5px}#ana.xnar #nhd .nerr button{width:24px;font-size:18px}#ana.xnar #nhd .nlo{margin-left:2px;font-size:13.5px}#ana.xnar #nops button{padding:1px 6px;font-size:14px;gap:4px}#ana.xnar #nops .evt{font-size:12.5px}#ana.xnar #nops .evt .sg9{display:none}}
+/* --- versión 33: repertorio compacto --- */
+.rfl{display:flex;gap:8px;margin:0 0 6px}.rfl[hidden]{display:none}.rfl select{flex:1 1 0;min-width:0;min-height:38px;padding:4px 8px;font-size:14.5px}
+#studies h2{margin:14px 0 2px;font-size:19px}#studies summary{display:grid!important;grid-template-columns:14px 34px minmax(0,1fr) auto auto;gap:2px 8px;align-items:center;padding:3px 0!important;min-height:38px;list-style:none;cursor:pointer}#studies summary::-webkit-details-marker{display:none}#studies summary::before{content:"›";font-size:19px;line-height:1;transition:transform .12s;justify-self:center;color:var(--soft)}#studies details[open]>summary::before{transform:rotate(90deg)}#studies summary::after{display:none}
+#studies .ap>summary{font-size:16.5px;background:var(--card);border-radius:7px;padding-left:4px!important;margin-top:4px}#studies .av>summary,#studies .cp>summary{font-size:15.5px;border-bottom:1px solid var(--line)}#studies .chs{padding:0 0 4px 16px;margin-left:10px}.rtx{min-width:0;overflow-wrap:anywhere;line-height:1.3}.mvs{font-size:14.5px;font-weight:400}.mvs b{font-weight:650;font-size:15px}.ownn{font-size:13px;font-style:italic}.rst{font-size:13px;white-space:nowrap;text-align:right}.rst .val{font-size:14px}
+.ibs{display:flex;gap:1px;flex:none}.ib{width:33px;min-height:33px!important;padding:0!important;display:grid;place-items:center;background:none!important;border:0!important;color:var(--soft);border-radius:6px;position:relative}.ib:hover{background:light-dark(#dfe9ea,#26444c)!important;color:var(--ink)}.ib.err:hover{color:var(--hit)}.ib:disabled{opacity:.28}.ib.st1{color:#d9a400}.ib.st1 svg{fill:#ffd21f}.ib.st2{color:#d9a400}.tg9{color:var(--soft)}
+#studies .cp.off>summary{opacity:1}#studies .cp.off .rtx{opacity:.5}#studies .cp .lns{padding:2px 0 8px 14px}#studies .cp .lns .soft{margin:4px 0}
+#studies .ln{grid-template-columns:32px minmax(0,1fr) auto auto;padding:1px 0;gap:8px}#studies .ln .lt{padding:4px 0;min-height:32px}
+@media(hover:hover){.ib[data-n]:hover::after{content:attr(data-n);position:absolute;bottom:calc(100% + 4px);right:0;background:#10262b;color:#fff;font-size:13px;line-height:1.2;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:9;pointer-events:none}.tg9[data-n]:hover::after{right:auto;left:0}}
+.gr9{font-variant-numeric:tabular-nums}
+@media(max-width:859px){.rfl{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rfl select{font-size:14px;min-height:36px}#studies summary{grid-template-columns:12px 32px minmax(0,1fr) auto;gap:0 6px;padding:4px 0!important}#studies .rst{grid-column:3;grid-row:2;text-align:left}#studies summary .ibs{grid-column:4;grid-row:2;justify-self:end}#studies .rtx{grid-column:3/-1}#studies .tg9{grid-column:2;grid-row:1/3}#studies summary::before{grid-row:1/3}#studies .chs{padding-left:4px;margin-left:4px}.ib{width:29px;min-height:32px!important}.ib svg{width:18px;height:18px}.mvs{font-size:14px}#studies .cp .rst{font-size:0}#studies .cp .rst .val{font-size:13.5px}#studies .cp .lns{padding-left:2px}#studies .ln{grid-template-columns:30px minmax(0,1fr) auto auto}#studies .ln .ibs{display:flex!important}#studies .ln .ib{display:grid}}
+#studies summary::before{border:0!important;width:auto!important;height:auto!important;margin:0!important;background:none!important}
+#rep .coach{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:6px 12px;margin:6px 0!important}#rep .coach[hidden]{display:none}#rep .coach p{margin:0;font-size:14.5px}#rep .coach button{min-height:34px;padding:3px 12px;font-size:14px;flex:none}
+#ana:not(.isg) #ntit{white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;line-height:18px;max-height:46px}
+@media(min-width:860px){#ana:not(.isg) #nh1{width:auto!important;grid-column:1/-1!important;margin-right:170px}#ana:not(.isg) #nh2{justify-self:end;z-index:1}}
+#ana:not(.isg) #ntit{padding:0 2px!important}#ana:not(.isg) #nl #nbx{margin-top:2px}
+#studies summary::before{content:"▸"!important;font-size:12px!important;font-family:sans-serif}
 </style>
 <script>
 /* Si un archivo llega a medias o de otra versión, se limpia lo guardado y se recarga una vez */
 addEventListener('error', e => { if (!(e.error instanceof SyntaxError) && !(e.target && e.target.tagName === 'SCRIPT')) return; try { if (Date.now() - (+sessionStorage.rec || 0) < 60000) return; sessionStorage.rec = Date.now(); } catch { return; } (self.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).finally(() => location.replace(location.pathname + '?r=' + Date.now() + location.hash)); }, true);
 </script>
 <script src="supabase.js"></script>
-<script type="module" src="app.js?v=33"></script>
+<script type="module" src="app.js?v=34"></script>
 </body></html>

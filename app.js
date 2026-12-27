@@ -1,26 +1,26 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '33' && !location.search.includes('r=33')) location.replace(location.pathname + '?r=33' + location.hash);
-import { Chess } from './chess.js?v=33';
-import { PIECES } from './pieces.js?v=33';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=33';
-import { evaluate } from './engine.js?v=33';
-import { win } from './analiza.js?v=33';
-import { calm, evTag, line as pvLine } from './ficha.js?v=33';
-import * as D from './data.js?v=33';
-import * as L from './lichess.js?v=33';
-import { initGames } from './partidas.js?v=33';
-import { initExercises } from './ejercicios.js?v=33';
-import { initReports } from './informes.js?v=33';
-import { initBook } from './repertorio.js?v=33';
-import { initBoard } from './tablero.js?v=33';
-import { initTypes } from './errores.js?v=33';
-import { initSheet } from './planilla.js?v=33';
-import { sheet, form, menu, toast } from './ui.js?v=33';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=33';
-import { okko } from './graficos.js?v=33';
-import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=33';
-import { fideSync } from './fide.js?v=33';
-import { listInfo } from './jugadores.js?v=33';
+if (document.documentElement.dataset.v !== '34' && !location.search.includes('r=34')) location.replace(location.pathname + '?r=34' + location.hash);
+import { Chess } from './chess.js?v=34';
+import { PIECES } from './pieces.js?v=34';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=34';
+import { evaluate } from './engine.js?v=34';
+import { win } from './analiza.js?v=34';
+import { calm, evTag, line as pvLine } from './ficha.js?v=34';
+import * as D from './data.js?v=34';
+import * as L from './lichess.js?v=34';
+import { initGames } from './partidas.js?v=34';
+import { initExercises } from './ejercicios.js?v=34';
+import { initReports } from './informes.js?v=34';
+import { initBook } from './repertorio.js?v=34';
+import { initBoard } from './tablero.js?v=34';
+import { initTypes } from './errores.js?v=34';
+import { initSheet } from './planilla.js?v=34';
+import { sheet, form, menu, toast } from './ui.js?v=34';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=34';
+import { okko } from './graficos.js?v=34';
+import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=34';
+import { fideSync } from './fide.js?v=34';
+import { listInfo } from './jugadores.js?v=34';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -28,7 +28,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=33';
+import { isPhone } from './partidas.js?v=34';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: '' }; let cfg = JSON.parse(JSON.stringify(DEF));
 
@@ -202,7 +202,7 @@ async function start(L) {
   flip = side === 'b'; chess = new Chess(line.fen); const jump = Math.max(0, from - 5);
   for (let i = 1; i <= jump; i++) rec(chess.move(mv(path[i].u)), path[i]);
   draw(jump ? path[jump].u : null); history(); const dg = isDev(L) && devGame(L), tags = [st === 'ko' ? 'fallada la última vez' : st === 'old' ? 'toca revisarla' : st === 'ok' ? 'repaso' : '', L.crit ? 'crítica' : '', dg ? `te saliste con ${X.games.devSan(dg)} contra ${X.games.player(dg, dg.color === 'w' ? 'b' : 'w')}${dg.played_at ? ', ' + new Date(dg.played_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}` : ''].filter(Boolean).join(', ');
-  $('ctx').textContent = `${chName(ref.ch)}${tags ? ` (${tags})` : ''}`; say1(side === 'w' ? 'Llevas blancas' : 'Llevas negras'); let cur = path[jump]; await wait(450);
+  $('ctx').textContent = `${chName(ref.ch).split(' · ')[0]}${tags ? ` (${tags})` : ''}`; say1(side === 'w' ? 'Llevas blancas' : 'Llevas negras'); let cur = path[jump]; await wait(450);
   for (let i = jump + 1; i < path.length && me === run; i++) {
     const nx = path[i]; if (cur.t !== side || i - 1 < from) { await wait(cur.t !== side && i > from ? 400 : 190); if (me !== run) return; rec(play(nx.u), nx); history(); cur = nx; continue; }
     await ask(cur, nx, me); if (me !== run) return; cur = nx;
@@ -379,7 +379,7 @@ const OPS = new Map(); function opAll(ch) { let r = OPS.get(ch.id); if (!r || r.
 function opOf(ch) { const c = cfg.caps?.[ch.id]; if (c) { const n = node(c); if (n !== NONE) return n; } opAll(ch); return OPS.get(ch.id).n; }
 /* La rama de cada capítulo queda fija la primera vez: añadirle líneas no lo mueve */
 function fixCaps() { let n = 0; for (const s of studies) for (const ch of s.chapters) if (!cfg.caps?.[ch.id] && ch.mt) { const o = opOf(ch); if (o !== NONE) { (cfg.caps ||= {})[ch.id] = o.id; n++; } } if (n) saveCfg(); }
-const chName = ch => { const n = opOf(ch); return `${n.f}${n.v === 'General' ? '' : ': ' + n.v} · ${ch.name}`; };
+const chName = ch => { const n = opOf(ch); return `${n.f}${n.v === 'General' ? '' : ': ' + n.v} · ${X.book?.full(ch) || ch.name}`; };
 const studyIndex = () => { study4.clear(); for (const s of studies) for (const c of s.chapters) study4.set(c.id, s); };
 const treeOf = ch => { if (!trees.has(ch.id)) trees.set(ch.id, buildTree(ch)); return trees.get(ch.id); };
 const fenOf = (ch, n) => { const us = []; for (let a = n; a.p; a = a.p) us.unshift(a.u); const g = new Chess(ch.fen || START); for (const u of us) g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); return { fen: g.fen(), sans: g.history(), g }; };

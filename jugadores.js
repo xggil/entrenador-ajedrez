@@ -1,5 +1,5 @@
 // Jugadores con su ficha FIDE. La lista oficial se baja sola cada mes (tarea de GitHub, rama «fide») y aquí se lee por trozos.
-import { el, sheet, toast } from './ui.js?v=33';
+import { el, sheet, toast } from './ui.js?v=34';
 const BASE = 'https://raw.githubusercontent.com/xggil/entrenador-ajedrez/fide/', MEM = new Map();
 export const flat = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const toks = s => flat(s).split(' ').filter(Boolean), LINK = new Set(['de', 'la', 'del', 'i', 'y', 'van', 'von', 'da', 'dos', 'el']), get = async f => { const r = await fetch(BASE + f); if (r.status === 404) return null; if (!r.ok) throw new Error('fide ' + r.status); return r.json(); };
