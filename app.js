@@ -1,22 +1,22 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '25' && !location.search.includes('r=25')) location.replace(location.pathname + '?r=25' + location.hash);
-import { Chess } from './chess.js?v=25';
-import { PIECES } from './pieces.js?v=25';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, mv, pathTo } from './core.js?v=25';
-import * as D from './data.js?v=25';
-import * as L from './lichess.js?v=25';
-import { initGames } from './partidas.js?v=25';
-import { initExercises } from './ejercicios.js?v=25';
-import { initReports } from './informes.js?v=25';
-import { initBook } from './repertorio.js?v=25';
-import { initBoard } from './tablero.js?v=25';
-import { initTypes } from './errores.js?v=25';
-import { initSheet } from './planilla.js?v=25';
-import { sheet, form, menu, toast } from './ui.js?v=25';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=25';
-import { okko } from './graficos.js?v=25';
-import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=25';
-import { fideSync } from './fide.js?v=25';
+if (document.documentElement.dataset.v !== '26' && !location.search.includes('r=26')) location.replace(location.pathname + '?r=26' + location.hash);
+import { Chess } from './chess.js?v=26';
+import { PIECES } from './pieces.js?v=26';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, mv, pathTo } from './core.js?v=26';
+import * as D from './data.js?v=26';
+import * as L from './lichess.js?v=26';
+import { initGames } from './partidas.js?v=26';
+import { initExercises } from './ejercicios.js?v=26';
+import { initReports } from './informes.js?v=26';
+import { initBook } from './repertorio.js?v=26';
+import { initBoard } from './tablero.js?v=26';
+import { initTypes } from './errores.js?v=26';
+import { initSheet } from './planilla.js?v=26';
+import { sheet, form, menu, toast } from './ui.js?v=26';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=26';
+import { okko } from './graficos.js?v=26';
+import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=26';
+import { fideSync } from './fide.js?v=26';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -24,7 +24,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=25';
+import { isPhone } from './partidas.js?v=26';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: '' }; let cfg = JSON.parse(JSON.stringify(DEF));
 
@@ -42,19 +42,20 @@ async function load() {
   // respuestas que no llegaron a guardarse la última vez
   try { const o = JSON.parse(localStorage.getItem(LS()) || 'null'); if (o) for (const [k, v] of Object.entries(o)) if (!stats[k] || v[4] > stats[k][4]) dirty[k] = stats[k] = v; } catch {}
 }
-function flush() { return saving ||= (async () => {
-  const part = dirty, days = dirtyLog; dirty = {}; dirtyLog = new Set();
-  try {
-    if (Object.keys(part).length) await D.saveProgress(part);
-    for (const d of days) await D.saveDay(d, log[d]);
-    if (!Object.keys(dirty).length) try { localStorage.removeItem(LS()); } catch {}
-    warn('');
-  } catch (e) {
-    dirty = { ...part, ...dirty }; for (const d of days) dirtyLog.add(d);
-    try { localStorage.setItem(LS(), JSON.stringify(dirty)); } catch {}
-    warn('Sin guardar: se reintenta en la próxima línea');
-  } finally { saving = null; }
-})(); }
+/* Guarda lo pendiente. Si ya hay un guardado en marcha, espera y guarda después lo que falte */
+const keepLocal = () => { try { if (Object.keys(dirty).length) localStorage.setItem(LS(), JSON.stringify(dirty)); else localStorage.removeItem(LS()); } catch {} };
+function flush() {
+  if (!Object.keys(dirty).length && !dirtyLog.size) return saving || Promise.resolve(); keepLocal(); if (saving) return saving.then(flush);
+  const part = dirty, days = dirtyLog; dirty = {}; dirtyLog = new Set(); let bad = false;
+  const p = (async () => { if (Object.keys(part).length) await D.saveProgress(part); for (const d of days) await D.saveDay(d, log[d]); })().then(() => warn(''), () => { bad = true; dirty = { ...part, ...dirty }; for (const d of days) dirtyLog.add(d); warn('Sin guardar: se reintenta en la próxima línea'); }).then(() => { keepLocal(); if (saving === p) saving = null; return bad; });
+  saving = p; return p;
+}
+/* Cada respuesta se guarda también suelta en «attempts». Si falta alguna en el progreso, se rehace desde ahí: el historial no se pierde */
+function heal() {
+  const M = new Map(); for (const a of att) { if (!a.exercise || !a.at || a.kind === 'plan') continue; const k = a.exercise.startsWith('n:') ? a.exercise : 'x:' + a.exercise; M.has(k) ? M.get(k).push(a) : M.set(k, [a]); } let n = 0;
+  for (const [k, L] of M) { L.sort((a, b) => a.at.localeCompare(b.at)); const t0 = stats[k]?.[4] || 0; for (const a of L) { const t = +new Date(a.at); if (t < t0 + 15e3) continue; stats[k] = grade(stats[k], a.score >= .6, t, ''); dirty[k] = stats[k]; n++; } }
+  if (n) flush(); return n;
+}
 /* Ajustes: se guarda solo lo que cambia aquí, sobre lo último que haya guardado cualquier otro dispositivo */
 let cfgT, cfg0 = {}, pushing = null; const clone = o => JSON.parse(JSON.stringify(o ?? {})), plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 function diff(a, b, path = [], out = []) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const x = a[k], y = b[k]; if (plain(x) && plain(y)) diff(x, y, [...path, k], out); else if (JSON.stringify(x) !== JSON.stringify(y)) out.push([[...path, k], y === undefined ? undefined : JSON.parse(JSON.stringify(y))]); } return out; }
@@ -325,7 +326,7 @@ const X = {
     const [a, b, c] = k.split(':'); if (a === 'arbol') return X.ana.tree();
     if (a === 'exd') { X.exercises.panel(b); group = b === 'error' ? 'pla' : 'tac'; return view('exd', k); } if (a === 'inf') { X.reports.tab = b || 'res'; return view('inf', 'inf:' + X.reports.tab); } if (a === 'par') X.games.home(); return view(a);
   },
-  get stats() { return stats; }, attempts: k => att.filter(a => k.includes(a.kind)).map(a => ({ at: new Date(a.at), ok: a.score >= .6, id: a.exercise })), attempt: a => { att.push({ ...a, at: new Date().toISOString() }); D.saveAttempt(a).catch(() => {}); }, trainLines: () => lines, dirty: id => { dirty[id] = stats[id]; }, newExercises() {},
+  get stats() { return stats; }, attempts: k => att.filter(a => k.includes(a.kind)).map(a => ({ at: new Date(a.at), ok: a.score >= .6, id: a.exercise })), attempt: a => { const r = { ...a, at: new Date().toISOString() }; att.push(r); D.saveAttempt(r).catch(() => {}); }, trainLines: () => lines, dirty: id => { dirty[id] = stats[id]; }, newExercises() {},
   board: {
     mount(id) { if (owner === id) return; run++; shp = []; drawFn = tapFn = null; B.classList.remove('drw'); owner = id; canMove = false; onUser = null; $(id).append(B); },
     set(fen, black, last) { flip = !!black; chess = new Chess(fen); arrow(); draw(last); }, play: u => play(u), arrow: u => arrow(u),
@@ -375,7 +376,7 @@ async function enter(u, justLinked) {
     await load(); await build(); scopes(); $('ctx').textContent = '';
     if (cards.size) { if (!$('train').hidden) start(); else stale = false; } else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo en Repertorio, o conecta Lichess en Cuenta para importar tus estudios.'; } else { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo o impórtalo de Lichess en Repertorio.'; }
     if (justLinked) saveCfg('todo'); X.exercises.ready(); critBtn(); X.book.sort(); fixCaps(); scopes();
-    Promise.all([X.games.load().then(() => { X.loading = false; if (!$('inf').hidden) X.reports.show(); }), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => fideSync(X)).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).catch(e => console.error(e));
+    Promise.all([X.games.load().then(() => { X.loading = false; if (!$('inf').hidden) X.reports.show(); }), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; heal(); }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => fideSync(X)).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).catch(e => console.error(e));
   } catch (e) { X.loading = false; $('iw').textContent = 'No he podido cargar tus datos. Comprueba la conexión y vuelve a abrir la app.'; say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
 /* Vuelta desde la página que lee planillas: las jugadas llegan en el enlace */

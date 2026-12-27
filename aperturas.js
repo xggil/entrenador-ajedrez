@@ -1,6 +1,6 @@
 // Nombre de la apertura por las posiciones de la partida, con un árbol fijo. Da igual de qué web venga.
-import RAW from './arbol.js?v=25';
-import { keysOf, lineEnds } from './core.js?v=25';
+import RAW from './arbol.js?v=26';
+import { keysOf, lineEnds } from './core.js?v=26';
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const short = k => { const [a, b] = k.split('_').map(x => parseInt(x, 36)); let x = a * 65536 + (b & 65535), o = ''; for (let i = 0; i < 8; i++) { o = A[x % 64] + o; x = Math.floor(x / 64); } return o; };
 /* Identificador corto y estable de cada rama, a partir de su nombre */
