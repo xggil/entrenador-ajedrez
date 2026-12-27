@@ -1,5 +1,5 @@
 // Lo que comparten los tres entrenadores: estado de cada ejercicio, totales, sorteo y tablas del informe.
-import { el, sheet } from './ui.js?v=24';
+import { el, sheet } from './ui.js?v=25';
 const DAY = 864e5, nf = n => n.toLocaleString('es', { useGrouping: 'always' });
 /* s: [nivel, vence, bien, mal, última vez]. Cuenta el último resultado. Bien hace más de `meses` vuelve a pendiente;
    lo prioritario (crítico, con mal historial, desvíos) vuelve en un tercio del tiempo */

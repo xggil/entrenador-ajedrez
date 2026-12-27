@@ -1,5 +1,5 @@
 // Tipos de error y su origen. Árbol fijo, igual para todos. Reglas sobre el tablero, la línea buena y el castigo; no usa el motor.
-import { Chess } from './chess.js?v=24';
+import { Chess } from './chess.js?v=25';
 export const VER = 2;
 export const FAM = { T: 'Táctica', F: 'Finales', E: 'Estructuras', C: 'Cambios', Z: 'Piezas', X: 'Sin clasificar' };
 /* id: [grupo, nombre, descripción] */
@@ -57,7 +57,7 @@ const runs = (t, a, b) => { const st = a[0] === b[0] || a[1] === b[1]; return t 
 function pinned(c, s, col) { const p = c.get(s); if (!p) return false; for (const a of att(c, s, oth(col))) { const t = c.get(a).type; if (!'brq'.includes(t) || !runs(t, a, s)) continue; for (const z of list(c)) { if (z.color !== col || z.square === s || !(z.type === 'k' || VAL[z.type] > Math.max(VAL[p.type], VAL[t]))) continue; const w = between(a, z.square); if (w?.includes(s) && w.every(q => q === s || !c.get(q))) return true; } } return false; }
 
 /* Motivo táctico de una línea ganadora. fen: juega quien ataca; vic: quien pierde; prev: jugada anterior de vic */
-function motif(fen, us, vic, prev) {
+export function motif(fen, us, vic, prev) {
   const A = oth(vic), c = new Chess(fen), R = follow(fen, us, A), x0 = R.st[0]; if (!x0) return null; if (R.mate) return 'mat';
   const hits = R.st.map((x, i) => [x, i]).filter(([x, i]) => i % 2 === 0 && x.captured), big = hits.filter(([x]) => x.captured !== 'p'), won = (big.length ? big : hits), [take, ti] = won.at(0) || [], sq = take?.to, c1 = new Chess(R.fens[1]);
   /* Tras una captura no se vuelve a capturar enseguida */

@@ -1,7 +1,7 @@
 // El error, centro de la app: tipo y origen, cambios a mano, evolución y entrenamiento.
-import { TIPOS, FAM, VER, ORIG, OLD, classify } from './tipos.js?v=24';
-import { positions } from './analiza.js?v=24';
-import { el, sheet, toast } from './ui.js?v=24';
+import { TIPOS, FAM, VER, ORIG, OLD, classify } from './tipos.js?v=25';
+import { positions } from './analiza.js?v=25';
+import { el, sheet, toast } from './ui.js?v=25';
 
 /* Deja respirar a la pantalla sin que el navegador lo frene en pestañas tapadas */
 const mc = new MessageChannel(), qs = []; mc.port1.onmessage = () => qs.shift()?.(); const breathe = () => new Promise(r => { qs.push(r); mc.port2.postMessage(0); });

@@ -1,5 +1,5 @@
 // Gráficas en el tiempo: varios paneles con el mismo eje, detalle al pasar, desplazamiento y ampliación.
-import { el } from './ui.js?v=24';
+import { el } from './ui.js?v=25';
 const NS = 'http://www.w3.org/2000/svg', sv = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); for (const x in a) if (a[x] != null) e.setAttribute(x, a[x]); e.append(...k); return e; };
 const loc = (i, m) => new Date(2000, i, 15).toLocaleDateString('es', { month: m }).replace('.', ''), cap = t => t[0].toUpperCase() + t.slice(1);
 /* Periodos: d día, w semana, m mes, q trimestre, y año. Cada uno se numera seguido, para que los huecos se vean */
