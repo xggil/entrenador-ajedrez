@@ -1,14 +1,27 @@
 name: prueba-fide
 on: { push: { branches: [prueba-fide] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   bajar:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - run: |
-          for u in https://ratings.fide.com/download_lists.phtml https://ratings.fide.com/download/standard_rating_list.zip https://ratings.fide.com/download/players_list.zip; do
-            curl -sSL -m 120 -A "Mozilla/5.0" -o out.bin -w "$u %{http_code} %{size_download} bytes %{time_total}s\n" "$u" || echo "FALLO $u"
-            file out.bin | cut -c1-120
-          done
-          curl -sSL -m 200 -A "Mozilla/5.0" -o l.zip https://ratings.fide.com/download/standard_rating_list.zip && unzip -o -q l.zip && ls -la *.txt && head -3 *.txt && wc -l *.txt || true
+          for m in feb15 dec18 may26; do curl -sSL -m 60 -A "Mozilla/5.0" -o a.zip -w "$m %{http_code} %{size_download}\n" "https://ratings.fide.com/download/standard_${m}frl.zip"; unzip -l a.zip 2>/dev/null | tail -1; done
+          curl -sSL -m 200 -A "Mozilla/5.0" -o l.zip https://ratings.fide.com/download/standard_rating_list.zip && unzip -o -q l.zip
+          cat > p.py <<'P'
+          import json,unicodedata,re,collections,os,gzip
+          L=open('standard_rating_list.txt',encoding='utf-8',errors='replace').read().splitlines();h=L[0];c=lambda k:h.index(k)
+          n,f,t=c('Name'),c('Fed'),c('Tit');r=re.search(r'[A-Z]{3}\d\d ',h).start();S=collections.defaultdict(list);esp=0
+          for l in L[1:]:
+              nm=l[n:f].strip();fe=l[f:f+3];ti=l[t:t+4].strip();e=l[r:r+5].strip();esp+=fe=='ESP'
+              k=''.join(x for x in unicodedata.normalize('NFD',nm.lower()) if 'a'<=x<='z')[:2] or '__';S[k].append([l[:n].strip(),nm,fe,ti,int(e) if e.isdigit() else 0])
+          os.makedirs('d',exist_ok=True);z=[]
+          for k,v in S.items():
+              b=json.dumps(v,ensure_ascii=False,separators=(',',':')).encode();open(f'd/{k}.json','wb').write(b);z.append((len(gzip.compress(b)),len(b),k))
+          z.sort();print('jugadores',len(L)-1,'ESP',esp,'trozos',len(z),'total MB',sum(x[1] for x in z)/1e6,'mayor',z[-1],'gzip total',sum(x[0] for x in z)/1e6)
+          for l in L[1:]:
+              if '2216744' in l[:12]:print('OK ficha 2216744',l[r:r+5])
+          P
+          python3 p.py
+          cd d && git init -q && git checkout -q -b fide-prueba && git add . && git -c user.name=app -c user.email=app@users.noreply.github.com commit -qm "lista" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fide-prueba && echo SUBIDO
