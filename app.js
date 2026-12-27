@@ -1,25 +1,25 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '29' && !location.search.includes('r=29')) location.replace(location.pathname + '?r=29' + location.hash);
-import { Chess } from './chess.js?v=29';
-import { PIECES } from './pieces.js?v=29';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=29';
-import { evaluate } from './engine.js?v=29';
-import { win } from './analiza.js?v=29';
-import { calm, evTag, line as pvLine } from './ficha.js?v=29';
-import * as D from './data.js?v=29';
-import * as L from './lichess.js?v=29';
-import { initGames } from './partidas.js?v=29';
-import { initExercises } from './ejercicios.js?v=29';
-import { initReports } from './informes.js?v=29';
-import { initBook } from './repertorio.js?v=29';
-import { initBoard } from './tablero.js?v=29';
-import { initTypes } from './errores.js?v=29';
-import { initSheet } from './planilla.js?v=29';
-import { sheet, form, menu, toast } from './ui.js?v=29';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=29';
-import { okko } from './graficos.js?v=29';
-import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=29';
-import { fideSync } from './fide.js?v=29';
+if (document.documentElement.dataset.v !== '30' && !location.search.includes('r=30')) location.replace(location.pathname + '?r=30' + location.hash);
+import { Chess } from './chess.js?v=30';
+import { PIECES } from './pieces.js?v=30';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=30';
+import { evaluate } from './engine.js?v=30';
+import { win } from './analiza.js?v=30';
+import { calm, evTag, line as pvLine } from './ficha.js?v=30';
+import * as D from './data.js?v=30';
+import * as L from './lichess.js?v=30';
+import { initGames } from './partidas.js?v=30';
+import { initExercises } from './ejercicios.js?v=30';
+import { initReports } from './informes.js?v=30';
+import { initBook } from './repertorio.js?v=30';
+import { initBoard } from './tablero.js?v=30';
+import { initTypes } from './errores.js?v=30';
+import { initSheet } from './planilla.js?v=30';
+import { sheet, form, menu, toast } from './ui.js?v=30';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=30';
+import { okko } from './graficos.js?v=30';
+import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=30';
+import { fideSync } from './fide.js?v=30';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -27,7 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=29';
+import { isPhone } from './partidas.js?v=30';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: '' }; let cfg = JSON.parse(JSON.stringify(DEF));
 
@@ -413,7 +413,7 @@ async function enter(u, justLinked) {
     await load(); await build(); scopes(); $('ctx').textContent = '';
     if (cards.size) { if (!$('train').hidden) start(); else stale = false; } else if (!L.account()) { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo en Repertorio, o conecta Lichess en Cuenta para importar tus estudios.'; } else { say1('Aún no hay repertorio'); $('ctx').textContent = 'Créalo o impórtalo de Lichess en Repertorio.'; }
     if (justLinked) saveCfg('todo'); X.exercises.ready(); delete cfg.solocrit; critBtn(); X.book.sort(); fixCaps(); scopes();
-    Promise.all([X.games.load().then(() => { X.loading = false; if (!$('inf').hidden) X.reports.show(); }), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; heal(); }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => fideSync(X)).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).catch(e => console.error(e));
+    Promise.all([X.games.load().then(() => { X.loading = false; if (!$('inf').hidden) X.reports.show(); }), X.exercises.load(), X.reports.load(), D.loadAttempts().then(r => { att = r; heal(); }).catch(() => {})]).then(() => { devK = null; for (const l of lines) delete l.dev; if (!$('train').hidden) count(); if (!$('stats').hidden) showStats(); const v = ['tac', 'pla', 'par', 'inf'].find(s => !$(s).hidden); if (v) view(v); fromLink(); }).catch(e => console.error(e)).then(() => X.book.transfer(t => { $('ctx').textContent = t || $('ctx').textContent; if (t === '') { X.scopes(); if (!$('train').hidden && owner === 'ab' && !line?.ok && !line?.ko) build().then(() => start()); if (!$('rep').hidden) X.book.show(); if (!$('par').hidden) X.games.refresh(); } })).then(() => fideSync(X)).then(() => X.games.auto()).then(() => X.games.upgrade()).then(() => X.types.upgrade()).then(() => { if (!isPhone) X.games.longer(X.games.list().filter(g => g.kind === 'lenta' && g.status === 'analizada' && g.errors?.length)); }).catch(e => console.error(e));
   } catch (e) { X.loading = false; $('iw').textContent = 'No he podido cargar tus datos. Comprueba la conexión y vuelve a abrir la app.'; say1('No he podido cargar tus datos.', 'ko'); $('ctx').textContent = 'Comprueba la conexión y vuelve a abrir la app.'; console.error(e); }
 }
 /* Vuelta desde la página que lee planillas: las jugadas llegan en el enlace */

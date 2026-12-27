@@ -1,5 +1,5 @@
 // Lectura y escritura en Supabase. La app trabaja con [nivel, vence, aciertos, fallos, última vez, última errónea].
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=29';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=30';
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
 const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
 async function all(table, cols, key) { const out = []; for (let i = 0; ; i += 1000) { const r = await must(sb.from(table).select(cols).order(key).range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; } }
@@ -48,3 +48,6 @@ export const flagExercise = (id, v = true) => must(sb.from('exercises').update({
 export const dropGameExercises = id => must(sb.from('exercises').delete().eq('game_id', id).eq('source', 'auto'));
 export const saveAttempt = a => must(sb.from('attempts').insert(a));
 export const loadAttempts = () => all('attempts', 'id,exercise,kind,score,at', 'id');
+
+/* Partidas con las líneas de los errores ya largas */
+export const longIds = async () => (await must(sb.from('games').select('id').eq('kind', 'lenta').eq('analysis->>lg', '1'))).map(r => r.id);

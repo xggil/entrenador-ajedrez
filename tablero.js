@@ -1,13 +1,13 @@
 // Tablero de análisis: motor en directo, variantes, comentarios, flechas, árbol y tus partidas en cada posición.
-import { Chess } from './chess.js?v=29';
-import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=29';
-import { Live } from './engine.js?v=29';
-import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=29';
-import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=29';
-import { typeAll } from './errores.js?v=29';
-import { evaluate } from './engine.js?v=29';
-import { errData, errBlocks, evTag, delta, line } from './ficha.js?v=29';
-import { isPhone } from './partidas.js?v=29';
+import { Chess } from './chess.js?v=30';
+import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=30';
+import { Live } from './engine.js?v=30';
+import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=30';
+import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=30';
+import { typeAll } from './errores.js?v=30';
+import { evaluate } from './engine.js?v=30';
+import { errData, errBlocks, evTag, delta, line } from './ficha.js?v=30';
+import { isPhone } from './partidas.js?v=30';
 
 export function initBoard(X) {
   const { $, D, board } = X, ab = {}; let S = null, U = [], live = new Live(), onEng = false, tab = 'arbol', saveT = null, idle = null, back = null;

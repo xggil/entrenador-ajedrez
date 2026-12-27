@@ -1,12 +1,12 @@
 // Partidas: carga, análisis en el ordenador, lista, visor y cruce con el repertorio.
-import { Chess } from './chess.js?v=29';
-import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=29';
-import * as I from './importa.js?v=29';
-import { analyse, positions, summarize, longer } from './analiza.js?v=29';
-import { typeAll } from './errores.js?v=29';
-import { menu, form, confirmar, sheet, toast } from './ui.js?v=29';
-import { openingOf } from './aperturas.js?v=29';
-import { fideRead, fideSync } from './fide.js?v=29';
+import { Chess } from './chess.js?v=30';
+import { START, answers, keysOf, say, seq, plyOf, evalText, buildTree, toMt, toPgn, mergeTree, newId } from './core.js?v=30';
+import * as I from './importa.js?v=30';
+import { analyse, positions, summarize, longer } from './analiza.js?v=30';
+import { typeAll } from './errores.js?v=30';
+import { menu, form, confirmar, sheet, toast } from './ui.js?v=30';
+import { openingOf } from './aperturas.js?v=30';
+import { fideRead, fideSync } from './fide.js?v=30';
 export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
 export function initGames(X) {
@@ -275,6 +275,6 @@ export function initGames(X) {
     return null;
   };
   /* Alarga las líneas de los errores de las partidas ya analizadas, de la más reciente a la más antigua */
-  pg.longer = async (L, tell) => { let n = 0, k = 0; for (const g of L) { if (halt?.stop) break; const a = await D.getAnalysis(g.id).catch(() => null); k++; if (a && !a.lg && await longer(g, a, () => false)) { await D.updateGame(g.id, { analysis: a }); n++; } tell?.(k, L.length, n); } return n; };
+  pg.longer = async (L, tell) => { let n = 0, k = 0; const ok = new Set(await D.longIds().catch(() => [])); L = L.filter(g => !ok.has(g.id)); for (const g of L) { while (halt) await X.wait(5000); const a = await D.getAnalysis(g.id).catch(() => null); k++; if (a && !a.lg && await longer(g, a, () => false)) { await D.updateGame(g.id, { analysis: a }); n++; } tell?.(k, L.length, n); } return n; };
   return pg;
 }
