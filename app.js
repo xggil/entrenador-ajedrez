@@ -1,26 +1,26 @@
 // Si la página guardada es de otra versión, se recarga una vez
-if (document.documentElement.dataset.v !== '32' && !location.search.includes('r=32')) location.replace(location.pathname + '?r=32' + location.hash);
-import { Chess } from './chess.js?v=32';
-import { PIECES } from './pieces.js?v=32';
-import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=32';
-import { evaluate } from './engine.js?v=32';
-import { win } from './analiza.js?v=32';
-import { calm, evTag, line as pvLine } from './ficha.js?v=32';
-import * as D from './data.js?v=32';
-import * as L from './lichess.js?v=32';
-import { initGames } from './partidas.js?v=32';
-import { initExercises } from './ejercicios.js?v=32';
-import { initReports } from './informes.js?v=32';
-import { initBook } from './repertorio.js?v=32';
-import { initBoard } from './tablero.js?v=32';
-import { initTypes } from './errores.js?v=32';
-import { initSheet } from './planilla.js?v=32';
-import { sheet, form, menu, toast } from './ui.js?v=32';
-import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=32';
-import { okko } from './graficos.js?v=32';
-import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=32';
-import { fideSync } from './fide.js?v=32';
-import { listInfo } from './jugadores.js?v=32';
+if (document.documentElement.dataset.v !== '33' && !location.search.includes('r=33')) location.replace(location.pathname + '?r=33' + location.hash);
+import { Chess } from './chess.js?v=33';
+import { PIECES } from './pieces.js?v=33';
+import { START, buildTree, addCards, answers, isBad, grade, weakness, say, seq, plyOf, evalText, evalWord, isLeaf, critNodes, isCrit, setCrit, toMt, EVS, mv, pathTo } from './core.js?v=33';
+import { evaluate } from './engine.js?v=33';
+import { win } from './analiza.js?v=33';
+import { calm, evTag, line as pvLine } from './ficha.js?v=33';
+import * as D from './data.js?v=33';
+import * as L from './lichess.js?v=33';
+import { initGames } from './partidas.js?v=33';
+import { initExercises } from './ejercicios.js?v=33';
+import { initReports } from './informes.js?v=33';
+import { initBook } from './repertorio.js?v=33';
+import { initBoard } from './tablero.js?v=33';
+import { initTypes } from './errores.js?v=33';
+import { initSheet } from './planilla.js?v=33';
+import { sheet, form, menu, toast } from './ui.js?v=33';
+import { state, tally, picker, strip, table, pickList, poor } from './entrena.js?v=33';
+import { okko } from './graficos.js?v=33';
+import { openingOf, openingOfTree, node, NONE } from './aperturas.js?v=33';
+import { fideSync } from './fide.js?v=33';
+import { listInfo } from './jugadores.js?v=33';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -28,7 +28,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const today = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const title = s => s.alias || s.name;
 
-import { isPhone } from './partidas.js?v=32';
+import { isPhone } from './partidas.js?v=33';
 let studies = [], trees = new Map(), cards = new Map(), stats = {}, log = {};
 const DEF = { depth: 10, mrev: 3, alts: 0, sides: {}, off: {}, scope: '' }; let cfg = JSON.parse(JSON.stringify(DEF));
 

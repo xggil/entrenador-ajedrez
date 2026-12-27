@@ -1,8 +1,8 @@
 // Ficha del error: las dos líneas (castigo y mejor) con su valoración y su porqué. La usan el visor y el entrenador.
-import { Chess } from './chess.js?v=32';
-import { mv, say, plyOf, evalText, evSign } from './core.js?v=32';
-import { explain, better } from './causas.js?v=32';
-import { el } from './ui.js?v=32';
+import { Chess } from './chess.js?v=33';
+import { mv, say, plyOf, evalText, evSign } from './core.js?v=33';
+import { explain, better } from './causas.js?v=33';
+import { el } from './ui.js?v=33';
 export const sp = x => (x || '').split(' ').filter(Boolean);
 /* Corta una línea del motor donde la posición ya está en calma: sin capturas ni jaques a medias. Como mucho, 12 jugadas de cada bando */
 export function calm(fen, us, min = 5) {
@@ -10,7 +10,7 @@ export function calm(fen, us, min = 5) {
   for (let i = min - 1; i < n; i++) if (!hot[i] && !hot[i + 1] && !(hot[i + 2] && i + 2 < n)) return us.slice(0, i + 1); return us.slice(0, n);
 }
 /* Valoración con signo y número, en verde a tu favor y en rojo en contra */
-export const evTag = (cp, side, sign) => { const x = side === 'w' ? cp : -cp, m = Math.abs(cp) > 9000; return el('span', { className: 'evt ' + (x > 30 ? 'vg' : x < -30 ? 'vb' : 'v0'), textContent: m ? evalText(cp) : `${sign || evSign(cp)} ${evalText(cp)}` }); };
+export const evTag = (cp, side, sign) => { const x = side === 'w' ? cp : -cp, m = Math.abs(cp) > 9000; return el('span', { className: 'evt ' + (x > 30 ? 'vg' : x < -30 ? 'vb' : 'v0'), textContent: '' }, m ? '' : el('span', { className: 'sg9', textContent: (sign || evSign(cp)) + ' ' }), evalText(cp)); };
 /* Línea con jugadas que se tocan. on(i): se ha tocado la jugada i */
 export function line(id, fen, us, on, mark = '') {
   const c = new Chess(fen), p0 = plyOf(fen), o = el('span', { className: 'pvl' }), ok = []; for (const u of us) { let m; try { m = c.move(mv(u)); } catch { break; } const i = ok.length, p = p0 + i, b = el('button', { className: 'pvm', textContent: (p % 2 === 0 ? (p >> 1) + 1 + '. ' : i ? '' : (p >> 1) + 1 + '... ') + say(m.san) + (i ? '' : mark), onclick: () => on(i) }); b.dataset.l = id; b.dataset.i = i; ok.push(u); o.append(b, ' '); }

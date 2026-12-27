@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-v="32"><head><meta charset="utf-8">
+<html lang="es" data-v="33"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Entrenador de ajedrez</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -425,11 +425,14 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}#studies su
 @media(min-width:860px){#pla .side>.lab{max-height:210px}}
 @media(max-width:859px){.exs .side:has(.labe:not([hidden]))>.gin{display:none}.exs .side>.lab:has(.labe:not([hidden])){min-height:152px;flex:none!important}.labe{max-height:98px}.labl:empty{display:none}.lab:has(.labl:not(:empty)) .labe{max-height:70px}.icb>button{flex-direction:row!important;gap:6px!important;min-height:42px!important}}
 @media(max-width:859px){#tac:has(.labe:not([hidden])) #board{width:min(100%,max(180px,100cqh - 366px))!important}}
+@media(min-width:860px) and (max-height:760px){#ana,#ana:not(.sina){--b:min(56cqw - 46px,100cqh - 248px)}#ana.sina{--b:min(74cqw - 46px,100cqh - 248px)}#ana.low #nu:not([hidden]){padding:5px 9px 6px;gap:2px 8px!important}#ana.low #ntx{min-height:30px;padding:3px 9px;font-size:14px}}
+@media(min-width:860px){#ana.xnar #nh1{gap:5px}#ana.xnar #nback{width:28px;min-height:36px}#ana.xnar .ghd{gap:0 6px}#ana.xnar .ghd .rs{width:36px;font-size:13px;height:36px}#ana.xnar .ghd .rs.ta{font-size:10px}#ana.xnar #nsq{gap:4px}#ana.xnar #nsq .sq2{min-width:43px;font-size:13px;height:36px;padding:0 2px}#ana.xnar #nsq .sq2.er{min-width:27px}#ana.xnar .ghd .nl{font-size:12.5px;line-height:17px}#ana.xnar #ntit{padding:0}
+#ana.xnar #nhd{gap:4px!important}#ana.xnar #nhd .nerr{gap:3px;font-size:13.5px}#ana.xnar #nhd .nerr button{width:24px;font-size:18px}#ana.xnar #nhd .nlo{margin-left:2px;font-size:13.5px}#ana.xnar #nops button{padding:1px 6px;font-size:14px;gap:4px}#ana.xnar #nops .evt{font-size:12.5px}#ana.xnar #nops .evt .sg9{display:none}}
 </style>
 <script>
 /* Si un archivo llega a medias o de otra versión, se limpia lo guardado y se recarga una vez */
 addEventListener('error', e => { if (!(e.error instanceof SyntaxError) && !(e.target && e.target.tagName === 'SCRIPT')) return; try { if (Date.now() - (+sessionStorage.rec || 0) < 60000) return; sessionStorage.rec = Date.now(); } catch { return; } (self.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).finally(() => location.replace(location.pathname + '?r=' + Date.now() + location.hash)); }, true);
 </script>
 <script src="supabase.js"></script>
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 </body></html>

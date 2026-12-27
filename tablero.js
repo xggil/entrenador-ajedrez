@@ -1,13 +1,13 @@
 // Tablero de análisis: motor en directo, variantes, comentarios, flechas, árbol y tus partidas en cada posición.
-import { Chess } from './chess.js?v=32';
-import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=32';
-import { Live } from './engine.js?v=32';
-import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=32';
-import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=32';
-import { typeAll } from './errores.js?v=32';
-import { evaluate } from './engine.js?v=32';
-import { errData, evTag } from './ficha.js?v=32';
-import { isPhone } from './partidas.js?v=32';
+import { Chess } from './chess.js?v=33';
+import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=33';
+import { Live } from './engine.js?v=33';
+import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=33';
+import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=33';
+import { typeAll } from './errores.js?v=33';
+import { evaluate } from './engine.js?v=33';
+import { errData, evTag } from './ficha.js?v=33';
+import { isPhone } from './partidas.js?v=33';
 
 export function initBoard(X) {
   const { $, D, board } = X, ab = {}; let S = null, U = [], live = new Live(), onEng = false, tab = 'arbol', saveT = null, idle = null, back = null;
@@ -43,7 +43,7 @@ export function initBoard(X) {
     const t = g.summary.n.reduce((x, y) => x + y, 0), E = X.games.errSq(t, `${t} ${t === 1 ? 'error' : 'errores'}. Toca para ir al siguiente`, g.summary.acc[0]); if (S.er?.length) { E.classList.add('lnk2'); E.onclick = () => nextErr(1, true); } $('nsq').replaceChildren(g.summary.acc[0] != null ? X.games.accSq(g.summary.acc[0]) : '', E);
   }
   /* Con el tablero estrecho, los nombres van uno encima del otro y el torneo pasa a la derecha */
-  const fitH = () => { if (S) { const A = $('ana').classList, low = innerWidth >= 860 && innerHeight <= 900, ch = low !== A.contains('low'); A.toggle('nar', innerWidth >= 860 && $('nh1').clientWidth < 600); A.toggle('low', low); if (ch && S.cur && S.c) under(); if (S.g) X.games.fit($('ntit')); } }; new ResizeObserver(fitH).observe($('nh1'));
+  const fitH = () => { if (S) { const A = $('ana').classList, low = innerWidth >= 860 && innerHeight <= 900, ch = low !== A.contains('low'); A.toggle('nar', innerWidth >= 860 && $('nh1').clientWidth < 600); A.toggle('low', low); A.toggle('xnar', innerWidth >= 860 && $('nh1').clientWidth < 345); if (ch && S.cur && S.c) under(); if (S.g) X.games.fit($('ntit')); } }; new ResizeObserver(fitH).observe($('nh1'));
   /* Del visor al repertorio, a la posición de antes de salirte, y vuelta */
   async function toBook() {
     const g = S.g, d = X.games.deviation(g), ret = { g, ply: d.t === 'final' ? d.mark + 1 : d.ply + 1 }; if (d.r?.ch) return ab.chapter(d.r.s, d.r.ch, pathTo(d.r.n).map(a => a.u), ret);
