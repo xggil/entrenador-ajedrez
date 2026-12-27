@@ -2,7 +2,9 @@
 class Motor {
   constructor() { this.w = new Worker(new URL('./stockfish-19-lite-single.js', import.meta.url)); this.w.onmessage = e => this.on?.(String(e.data)); this.ready = new Promise((ok, ko) => { this.w.onerror = () => ko(new Error('No se ha podido arrancar el motor.')); this.on = l => { if (l === 'uciok') this.say('isready'); if (l === 'readyok') ok(); }; this.say('uci'); }); }
   say(c) { this.w.postMessage(c); }
-  async go(fen, depth, n = 1) {
+  /* De una en una: si dos partes de la app piden a la vez, la segunda espera */
+  go(...a) { const r = (this.q || Promise.resolve()).then(() => this.run(...a)); this.q = r.catch(() => {}); return r; }
+  async run(fen, depth, n = 1) {
     await this.ready; const black = fen.split(' ')[1] === 'b', sg = v => black ? -v : v;
     if (n !== this.n) { this.say('setoption name MultiPV value ' + n); this.n = n; }
     return new Promise(ok => {
