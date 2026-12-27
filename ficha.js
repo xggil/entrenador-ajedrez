@@ -1,8 +1,8 @@
 // Ficha del error: las dos líneas (castigo y mejor) con su valoración y su porqué. La usan el visor y el entrenador.
-import { Chess } from './chess.js?v=27';
-import { mv, say, plyOf, evalText, evSign } from './core.js?v=27';
-import { explain, better } from './causas.js?v=27';
-import { el } from './ui.js?v=27';
+import { Chess } from './chess.js?v=28';
+import { mv, say, plyOf, evalText, evSign } from './core.js?v=28';
+import { explain, better } from './causas.js?v=28';
+import { el } from './ui.js?v=28';
 export const sp = x => (x || '').split(' ').filter(Boolean);
 /* Corta una línea del motor donde la posición ya está en calma: sin capturas ni jaques a medias. Como mucho, 12 jugadas de cada bando */
 export function calm(fen, us, min = 5) {

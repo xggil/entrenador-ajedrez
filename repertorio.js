@@ -1,11 +1,11 @@
 // Repertorio: aperturas, capítulos y líneas. Todo se guarda en la app; Lichess solo para importar a mano.
-import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=27';
-import { Chess } from './chess.js?v=27';
-import * as I from './importa.js?v=27';
-import { evaluate } from './engine.js?v=27';
-import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=27';
-import { fams, varsOf, node, NONE } from './aperturas.js?v=27';
-import { arrange, opAt, movesName, trainEnds } from './reparto.js?v=27';
+import { START, convertPgn, readPgn, buildTree, toMt, toPgn, mergeTree, lineEnds, rivalNodes, treeValue, holes, answers, seq, plyOf, evalText, evalWord, isCrit, setCrit, pathTo, mv, newId, walk } from './core.js?v=28';
+import { Chess } from './chess.js?v=28';
+import * as I from './importa.js?v=28';
+import { evaluate } from './engine.js?v=28';
+import { el, menu, form, confirmar, toast, sheet, download } from './ui.js?v=28';
+import { fams, varsOf, node, NONE } from './aperturas.js?v=28';
+import { arrange, opAt, movesName, trainEnds } from './reparto.js?v=28';
 const DEPTH = 18, HOLE_PLY = 24, YEAR = /^\s*(19|20)\d\d\s*$/;
 
 export function initBook(X) {

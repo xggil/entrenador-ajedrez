@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-v="27"><head><meta charset="utf-8">
+<html lang="es" data-v="28"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Entrenador de ajedrez</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f4450"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -365,11 +365,15 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}#studies su
 @media(max-width:859px){#pla .side{overflow:hidden}#pla #pf:not(:empty){flex:1 1 0!important;min-height:0;overflow:auto}#pla #pn{flex:none!important}#pla #pn p{font-size:13px}#pf .fhd{margin:0 0 5px;font-size:14px}
 #ir .aph .a8,#ir .aph .a9,#ir .aph .a10{display:none}#ir .aph{grid-template-areas:"n n n n n n n n n n" "a b b c c d e f f g"}#ir .apr:not(.aph) .a8,#ir .apr:not(.aph) .a9,#ir .apr:not(.aph) .a10{text-align:left!important;justify-content:flex-start;font-weight:600}#ir .apr:not(.aph){grid-template-areas:"n n n n n n n n n n" "a b b c c d e f f g" ". h h h i i i j j j"}#ir .apr:not(.aph) .a8::before{content:"Teórico ";font-weight:400;color:var(--soft);white-space:pre}#ir .apr:not(.aph) .a9::before{content:"Novedad ";font-weight:400;color:var(--soft);white-space:pre}#ir .apr:not(.aph) .a10::before{content:"Olvido ";font-weight:400;color:var(--soft);white-space:pre}}
 @media(max-width:859px){#pla:has(#pf:not(:empty)) #board{width:min(100%,max(190px,100cqh - 440px))!important}#pla:has(#pf:not(:empty)) #pn .soft{display:none}}
+@media(min-width:860px){header .wrap{flex-wrap:nowrap!important;padding-top:6px!important;padding-bottom:0!important}header h1{margin-right:28px!important;white-space:nowrap}#sub{width:auto!important;flex:1!important}#acc{min-height:38px!important;padding-top:4px!important;padding-bottom:4px!important}
+#ana #nu{display:flex!important;overflow:hidden!important}#nu>*{margin-bottom:0;flex:none}#nu>#nsc{flex:1 1 0!important;overflow:auto!important;min-height:0}#nhd .nerr button{min-height:32px}}
+@media(min-width:860px) and (max-height:760px){#ana #board{width:min(56cqw - 30px,100cqh - 246px)!important}#ana #nu{padding-top:6px}}
+@media(min-width:860px){#sub{order:1!important}#acc{order:2}}
 </style>
 <script>
 /* Si un archivo llega a medias o de otra versión, se limpia lo guardado y se recarga una vez */
 addEventListener('error', e => { if (!(e.error instanceof SyntaxError) && !(e.target && e.target.tagName === 'SCRIPT')) return; try { if (Date.now() - (+sessionStorage.rec || 0) < 60000) return; sessionStorage.rec = Date.now(); } catch { return; } (self.caches ? caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))) : Promise.resolve()).finally(() => location.replace(location.pathname + '?r=' + Date.now() + location.hash)); }, true);
 </script>
 <script src="supabase.js"></script>
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 </body></html>

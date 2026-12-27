@@ -1,13 +1,13 @@
 // Tablero de análisis: motor en directo, variantes, comentarios, flechas, árbol y tus partidas en cada posición.
-import { Chess } from './chess.js?v=27';
-import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=27';
-import { Live } from './engine.js?v=27';
-import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=27';
-import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=27';
-import { typeAll } from './errores.js?v=27';
-import { evaluate } from './engine.js?v=27';
-import { errData, errBlocks, evTag, delta, line } from './ficha.js?v=27';
-import { isPhone } from './partidas.js?v=27';
+import { Chess } from './chess.js?v=28';
+import { START, buildTree, toMt, toPgn, addMove, mv, pathTo, rootOf, walk, say, seq, plyOf, evalText, evalWord, NAG, EVS, keysOf, CRIT, NOCRIT, isCrit, setCrit, answers } from './core.js?v=28';
+import { Live } from './engine.js?v=28';
+import { el, menu, confirmar, toast, copy, sheet, download } from './ui.js?v=28';
+import { positions, signs, win, summarize, SIGN, longer } from './analiza.js?v=28';
+import { typeAll } from './errores.js?v=28';
+import { evaluate } from './engine.js?v=28';
+import { errData, errBlocks, evTag, delta, line } from './ficha.js?v=28';
+import { isPhone } from './partidas.js?v=28';
 
 export function initBoard(X) {
   const { $, D, board } = X, ab = {}; let S = null, U = [], live = new Live(), onEng = false, tab = 'arbol', saveT = null, idle = null, back = null;
@@ -140,7 +140,7 @@ export function initBoard(X) {
     const n = S.cur, B = $('nu'), kids = n.ch.length > 1; frame(); B.hidden = S.kind === 'arbol'; if (B.hidden) return; const L = S.em ? [] : kids ? n.ch : n.p?.ch.length > 1 ? n.p.ch : [], alts = $('nalt'); alts.hidden = !L.length || !!S.pv; alts.className = kids ? 'kids' : ''; const pv = $('npv'), own9 = !!S.pv && S.pv.err != null && mineBad(S.pv.err); pv.hidden = !S.pv || own9;
     if (S.pv) pv.replaceChildren(el('span', { textContent: S.pv.ln === 'best' ? 'Viendo lo mejor' : S.pv.ln === 'ref' ? 'Viendo el error' : 'Viendo la línea' }), el('button', { textContent: 'Guardar como variante', onclick: keepPv }), el('button', { className: 'main', textContent: 'Volver', onclick: () => go(S.cur, false, S.em) }));
     if (L.length) alts.replaceChildren(el('span', { className: 'soft', textContent: kids ? 'Sigue' : 'O bien' }), ...L.map((x, i) => { const b = el('button', { textContent: full(x), onclick: () => go(x, x.p === S.cur) }); b.setAttribute('aria-pressed', kids ? i === S.alt : x === n); return b; }));
-    const e = errAt(); headLine(n, e); comment(n); const o = info(n, e); $('nau').replaceChildren(...o); $('nau').hidden = !o.length; typeLine(e); paintPv(); const sel = $('nau').querySelector('.fb.sel'), C = $('nsc').scrollHeight > $('nsc').clientHeight + 4 ? $('nsc') : $('nu'); if (sel && C.scrollHeight > C.clientHeight + 4) { const y = sel.getBoundingClientRect().top - C.getBoundingClientRect().top + C.scrollTop; C.scrollTop = Math.max(0, sel.offsetHeight > C.clientHeight || y < C.scrollTop || y + sel.offsetHeight > C.scrollTop + C.clientHeight ? y - 4 : C.scrollTop); }
+    const e = errAt(); headLine(n, e); comment(n); const o = info(n, e); $('nau').replaceChildren(...o); $('nau').hidden = !o.length; typeLine(e); paintPv(); const sel = $('nau').querySelector('.fb.sel'), C = $('nsc'); if (sel && C.scrollHeight > C.clientHeight + 4) { const y = sel.getBoundingClientRect().top - C.getBoundingClientRect().top + C.scrollTop; C.scrollTop = Math.max(0, sel.offsetHeight > C.clientHeight || y < C.scrollTop || y + sel.offsetHeight > C.scrollTop + C.clientHeight ? y - 4 : C.scrollTop); }
   }
   /* Error 1/10 · 21. Df3?! · tipo · origen · −0,78 (+1,27 a +0,49) */
   function headLine(n, e) {
