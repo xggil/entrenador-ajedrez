@@ -1,5 +1,5 @@
 // Jugadores con su ficha FIDE. La lista oficial se baja sola cada mes (tarea de GitHub, rama «fide») y aquí se lee por trozos.
-import { el, sheet, toast } from './ui.js?v=35';
+import { el, sheet, toast } from './ui.js?v=36';
 const BASE = 'https://raw.githubusercontent.com/xggil/entrenador-ajedrez/fide/', MEM = new Map();
 export const flat = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const toks = s => flat(s).split(' ').filter(Boolean), LINK = new Set(['de', 'la', 'del', 'i', 'y', 'van', 'von', 'da', 'dos', 'el']), get = async f => { const r = await fetch(BASE + f); if (r.status === 404) return null; if (!r.ok) throw new Error('fide ' + r.status); return r.json(); };
@@ -18,7 +18,7 @@ export function dist(name, fide) {
 }
 /* Busca en la lista. elo: para ordenar y afinar. Devuelve [{id, n, fed, t, elo, d}] */
 export async function search(name, elo) {
-  const T = [...new Set(toks(name).filter(t => t.length > 1 && !LINK.has(t)))].slice(0, 5); if (T.length < 2) return []; const o = []; for (const L of await Promise.all([...new Set(T.map(t => t.slice(0, 2)))].map(shard))) for (const [id, n, fed, t, e] of L) { const d = dist(name, n); if (d != null) o.push({ id: +id, n, fed, t, elo: e || null, d }); }
+  const T = [...new Set(toks(name).filter(t => t.length > 1 && !LINK.has(t)))].slice(0, 5); if (T.length < 2) return []; const o = []; for (const L of await Promise.all([...new Set([...T, ...toks(name).filter(t => LINK.has(t) && t.length > 1)].map(t => t.slice(0, 2)))].map(shard))) for (const [id, n, fed, t, e] of L) { const d = dist(name, n); if (d != null) o.push({ id: +id, n, fed, t, elo: e || null, d }); }
   return o.sort((a, b) => a.d - b.d || (elo ? Math.abs((a.elo || 0) - elo) - Math.abs((b.elo || 0) - elo) : (b.fed === 'ESP') - (a.fed === 'ESP') || (b.elo || 0) - (a.elo || 0)));
 }
 /* El único que cuadra, o null si hay duda. gap: diferencia de Elo que se admite (más si han pasado años) */

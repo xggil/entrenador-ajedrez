@@ -1,6 +1,6 @@
 // Elo FIDE estándar: la lista oficial, con todos sus meses, tal como la publica Lichess. Se mira como mucho una vez al día hasta tener el mes.
-import { toast } from './ui.js?v=35';
-import { listInfo, search } from './jugadores.js?v=35';
+import { toast } from './ui.js?v=36';
+import { listInfo, search } from './jugadores.js?v=36';
 const ym = d => d.getFullYear() * 100 + d.getMonth() + 1;
 /* cfg.elo: [[202609, 2131], …], solo los meses en que cambia; null, sin Elo desde ese mes */
 export const eloAt = (E, y, m) => { let v = null; for (const [k, e] of E || []) if (k <= y * 100 + m) v = e; else break; return v; };

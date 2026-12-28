@@ -1,5 +1,5 @@
 // Tipos de error y su origen. Árbol fijo, igual para todos. Reglas sobre el tablero, la línea buena y el castigo; no usa el motor.
-import { Chess } from './chess.js?v=35';
+import { Chess } from './chess.js?v=36';
 export const VER = 2;
 export const FAM = { T: 'Táctica', F: 'Finales', E: 'Estructuras', C: 'Cambios', Z: 'Piezas', X: 'Sin clasificar' };
 /* id: [grupo, nombre, descripción] */
